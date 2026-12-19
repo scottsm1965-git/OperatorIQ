@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OperatorIQ</title>
+<meta name="claude:search" content="OperatorIQ is a meeting tracker for boards and committees. You keep separate projects, upload each meeting's packet (PDF, Excel, Word, PowerPoint or notes), and Claude reads it, then drafts what changed since the last meeting along with risks, opportunities and decisions. It includes an action item tracker with owners, statuses and dates. It looks like a ruled planning ledger with tables and a summary panel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#141210,#ece8e2);
+--mute:light-dark(#5f5a53,#a39d94);--rule:light-dark(#cfcac2,#37322d);--brick:light-dark(#c8371e,#e85a3f);
+--soft:light-dark(#f4f2ee,#2a2622);--ok:light-dark(#2d6a3e,#7cc28e);--warn:light-dark(#9a6a00,#e2b553)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+h1,h2,h3{font-weight:700;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4vw,44px)}h2{font-size:24px}h3{font-size:18px}
+a{color:inherit}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--panel);border-radius:4px;cursor:pointer;font-weight:600}
+button.pri{background:var(--brick);border-color:var(--brick);color:#fff}
+button.ghost{border-color:transparent;background:transparent}
+button.sm{min-height:34px;padding:0 10px;font-size:14px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+input,select,textarea{min-height:44px;padding:8px 10px;border:1.5px solid var(--rule);background:var(--panel);border-radius:4px;width:100%}
+textarea{min-height:120px;resize:vertical}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:500}
+header{background:var(--ink);color:var(--bg)}
+header .in{max-width:1240px;margin:auto;padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header .logo{font-weight:700;font-size:22px;text-decoration:none;color:var(--bg)}
+header .logo b{color:var(--brick)}
+header nav{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+header nav a{color:var(--bg);text-decoration:none;padding:8px 12px;border-radius:4px;font-weight:600}
+header nav a.on{background:var(--brick);color:#fff}
+main{max-width:1240px;margin:auto;padding:28px 20px 80px}
+.lede{color:var(--mute);max-width:70ch;margin:8px 0 0}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:20px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:24px;margin-top:24px}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+table{border-collapse:collapse;width:100%}
+th{font-size:13px;text-align:left;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink);padding:8px 10px}
+td{border-bottom:1px solid var(--rule);padding:10px;vertical-align:top}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
+.big{font-size:20px;font-weight:700}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:3px;background:var(--soft);white-space:nowrap}
+.k-risk{background:var(--brick);color:#fff}.k-opportunity{background:var(--ok);color:#fff}
+.k-change{background:var(--ink);color:var(--bg)}.k-decision{background:var(--warn);color:#fff}
+.s-Active{color:var(--brick)}.s-Done{color:var(--ok)}.s-Closed{color:var(--mute)}
+.mlist{display:grid;gap:0;border-top:2px solid var(--ink)}
+.mlist button{all:unset;cursor:pointer;display:grid;padding:12px 10px;border-bottom:1px solid var(--rule)}
+.mlist button:focus-visible{outline:3px solid var(--brick)}
+.mlist button.on{background:var(--panel);box-shadow:inset 4px 0 0 var(--brick)}
+.mlist small{color:var(--mute)}
+.drop{border:2px dashed var(--rule);border-radius:6px;padding:22px;text-align:center;color:var(--mute)}
+.drop.over{border-color:var(--brick);background:var(--soft)}
+.files td small{color:var(--mute)}
+.bar{height:6px;background:var(--soft);border-radius:3px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--brick)}
+.narr{font-size:18px;line-height:1.6;white-space:pre-wrap;max-width:75ch}
+.muted{color:var(--mute)}.err{color:var(--brick)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0;border-top:2px solid var(--ink);margin-top:20px}
+.stats div{padding:12px 10px;border-bottom:1px solid var(--rule)}
+.stats b{display:block;font-size:32px;line-height:1.1}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);margin:20px 0 16px;flex-wrap:wrap}
+.tabs button{border:0;border-radius:4px 4px 0 0;background:transparent}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+dialog{border:1px solid var(--rule);border-radius:8px;background:var(--panel);color:var(--ink);max-width:min(720px,94vw);width:100%;padding:22px}
+dialog::backdrop{background:#0007}
+.prose{white-space:pre-wrap;font-size:14px;max-height:60vh;overflow:auto;background:var(--soft);padding:12px;border-radius:4px}
+.sec{margin-top:28px}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--rule);color:var(--ink);font-size:15px}
+.chk input{width:22px;min-height:22px;height:22px;flex:none;margin-top:2px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;display:none;z-index:9;max-width:90vw}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="in"><a class="logo" href="#">Operator<b>IQ</b></a><nav id="nav"></nav></div></header>
+<main id="app"><p class="muted">Loading your projects…</p></main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script>
+{
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtDate=s=>{if(!s)return'';const [y,m,d]=String(s).slice(0,10).split('-').map(Number);if(!y)return esc(s);return new Date(y,m-1,d||1).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const toast=(m,ms=3500)=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms)};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const STATUSES=['Active','Done','Closed'];
+const STATUS_LABEL={Active:'Active',Done:'Done',Closed:'Closed (not done)'};
+const KINDS=['change','risk','opportunity','decision','update'];
+const KIND_LABEL={change:'Change',risk:'Risk',opportunity:'Opportunity',decision:'Decision',update:'Update'};
+
+/* ---------- state ---------- */
+const S={projects:[],projLoaded:false,pid:null,view:'meetings',mid:null,meetings:[],docs:[],actions:[],subs:[],jobs:{},actFilter:'Active',dbOk:true,editingNarr:false};
+let db=null,sample=null,assets=null,limits=null;
+
+/* ---------- library loading (lazy) ---------- */
+const LIBS={
+ pdf:['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'],
+ xlsx:['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'],
+ mammoth:['https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js'],
+ jszip:['https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js']};
+const loaded={};
+function loadScript(src){return loaded[src]||(loaded[src]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>{delete loaded[src];rej(new Error('Could not load '+src))};document.head.append(s)}))}
+async function lib(name){for(const s of LIBS[name])await loadScript(s);
+ if(name==='pdf'){const p=window.pdfjsLib;p.GlobalWorkerOptions.workerSrc=LIBS.pdf[1];return p}
+ return {xlsx:window.XLSX,mammoth:window.mammoth,jszip:window.JSZip}[name]}
+
+/* ---------- db paths ---------- */
+const P={proj:id=>'projects/'+id,meetings:p=>'projects/'+p+'/meetings',docs:p=>'projects/'+p+'/docs',actions:p=>'projects/'+p+'/actions',pages:(p,d)=>'projects/'+p+'/docs/'+d+'/pages'};
+const clean=o=>JSON.parse(JSON.stringify(o));
+async function put(path,data){return db.doc(path).set(clean(data))}
+async function patch(path,data){return db.doc(path).update(clean(data))}
+
+/* ---------- routing ---------- */
+function route(){const h=location.hash.slice(1);const m=h.match(/^p-([a-z0-9]+)(?:-(actions|settings))?$/);
+ const pid=m?m[1]:null,view=m?(m[2]||'meetings'):'home';
+ if(pid!==S.pid){openProject(pid)}S.view=view;render()}
+addEventListener('hashchange',route);
+
+function openProject(pid){S.subs.forEach(u=>u());S.subs=[];S.pid=pid;S.meetings=[];S.docs=[];S.actions=[];S.mid=null;S.loadedP={};
+ if(!pid||!db)return;
+ const on=(key,q)=>{const t=setTimeout(()=>{if(!S.loadedP[key]){S.loadNote='Still waiting for saved data…';render()}},10000);
+  S.subs.push(q.onSnapshot(snap=>{S[key]=snap.docs.map(d=>({id:d.id,...d.data()}));if(!snap.metadata.fromCache){clearTimeout(t);S.loadedP[key]=true;S.loadNote=''}
+   if(key==='meetings'&&!S.mid&&S.meetings.length){S.mid=sortedMeetings()[0].id}
+   render()},e=>{clearTimeout(t);S.loadNote='Could not load data ('+e.code+').';render()}))};
+ on('meetings',db.collection(P.meetings(pid)));on('docs',db.collection(P.docs(pid)));on('actions',db.collection(P.actions(pid)))}
+
+const proj=()=>S.projects.find(p=>p.id===S.pid);
+const sortedMeetings=()=>[...S.meetings].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+const prevMeeting=m=>sortedMeetings().find(x=>(x.date||'')<(m.date||'')&&x.id!==m.id);
+
+/* ---------- render ---------- */
+let dirty=false;
+function render(){
+ const a=document.activeElement;if(a&&a.closest('#app')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!a.dataset.free){dirty=true;return}
+ dirty=false;
+ const p=proj();
+ $('#nav').innerHTML=p?`<a href="#">All projects</a><a href="#p-${p.id}" class="${S.view==='meetings'?'on':''}">Meetings</a><a href="#p-${p.id}-actions" class="${S.view==='actions'?'on':''}">Action items</a><a href="#p-${p.id}-settings" class="${S.view==='settings'?'on':''}">Settings</a>`:'';
+ const app=$('#app');
+ if(!db){app.innerHTML=S.dbOk?'<p class="muted">Connecting to storage…</p>':'<div class="panel"><h2>Storage is not available here</h2><p class="lede">Open OperatorIQ from its page on claude.ai while signed in to save and see projects.</p></div>';return}
+ if(S.pid&&!p){app.innerHTML=S.projLoaded?'<div class="panel"><h2>Project not found</h2><p><a href="#">Back to all projects</a></p></div>':'<p class="muted">Loading…</p>';return}
+ if(!S.pid)return renderHome(app);
+ if(S.view==='actions')return renderActions(app,p);
+ if(S.view==='settings')return renderSettings(app,p);
+ renderMeetings(app,p)}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty)render()},0));
+
+function renderHome(app){
+ const rows=S.projects.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(p=>`<tr class="click" data-go="p-${esc(p.id)}"><td><span class="big">${esc(p.name)}</span><br><small class="muted">${esc(p.kind||'')}</small></td><td>${esc(p.cadence||'')}</td><td>${esc(p.fiscal||'')}</td><td>${fmtDate(p.createdAt)}</td></tr>`).join('');
+ app.innerHTML=`<h1>Your projects</h1><p class="lede">Each project is one board, committee or business. Its files, summaries and action items stay inside it and are never mixed with another project.</p>
+ <div class="grid2"><div class="panel"><h3>New project</h3><form id="newp" style="display:grid;gap:12px;margin-top:12px">
+ <label>Name<input id="np-name" required placeholder="Weyyakin Ranch HOA Board"></label>
+ <label>Type<select id="np-kind"><option>Board</option><option>Committee</option><option>Business unit</option><option>Other</option></select></label>
+ <label>Meets<select id="np-cad"><option>Monthly</option><option>Bi-monthly</option><option>Quarterly</option><option>Weekly</option><option>Annual</option><option>As needed</option></select></label>
+ <label>Fiscal year starts<select id="np-fy">${['January','February','March','April','May','June','July','August','September','October','November','December'].map(m=>`<option>${m}</option>`).join('')}</select></label>
+ <button class="pri">Create project</button></form></div>
+ <div>${S.projects.length?`<table class="stack"><thead><tr><th>Project</th><th>Meets</th><th>Fiscal year starts</th><th>Created</th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="panel empty">${S.projLoaded?'No projects yet. Create your first one to start.':esc(S.loadNote||'Loading…')}</div>`}</div></div>`;
+ $('#newp').onsubmit=async e=>{e.preventDefault();const name=$('#np-name').value.trim();if(!name)return;const id=uid();
+  try{await put(P.proj(id),{name,kind:$('#np-kind').value,cadence:$('#np-cad').value,fiscal:$('#np-fy').value,createdAt:today()});$('#np-name').value='';location.hash='p-'+id}catch(err){toast('Could not save: '+(err.code||err.message))}};
+ app.querySelectorAll('[data-go]').forEach(r=>r.onclick=()=>location.hash=r.dataset.go)}
+
+/* ---------- meetings view ---------- */
+function renderMeetings(app,p){
+ const ms=sortedMeetings();const m=ms.find(x=>x.id===S.mid)||ms[0];if(m)S.mid=m.id;
+ const open=S.actions.filter(a=>a.status==='Active').length;
+ const left=`<div><div class="row" style="justify-content:space-between"><h3>Meetings</h3><button class="sm" id="addm">Add meeting</button></div>
+  <div class="mlist" style="margin-top:10px">${ms.map(x=>{const n=S.docs.filter(d=>d.meetingId===x.id).length;return`<button data-mid="${esc(x.id)}" class="${x.id===S.mid?'on':''}"><b>${fmtDate(x.date)}</b><small>${esc(x.title||'Meeting')} · ${n} file${n===1?'':'s'}${x.summary?' · summary ready':''}</small></button>`}).join('')||'<p class="muted" style="padding:10px">No meetings yet.</p>'}</div>
+  <div class="stats"><div><b>${ms.length}</b>meetings</div><div><b>${open}</b>open actions</div></div></div>`;
+ app.innerHTML=`<h1>${esc(p.name)}</h1><p class="lede">${esc(p.kind||'')} · meets ${esc((p.cadence||'').toLowerCase())} · fiscal year starts ${esc(p.fiscal||'')}${S.loadNote?' · '+esc(S.loadNote):''}</p>
+ <div class="grid2">${left}<div id="mpane">${m?meetingPane(m):`<div class="panel empty"><h2>Add your first meeting</h2><p>Create a meeting, then drop in its packet, budget, minutes and notes. Claude reads every page, including scanned ones.</p><button class="pri" id="addm2">Add meeting</button></div>`}</div></div>`;
+ app.querySelectorAll('[data-mid]').forEach(b=>b.onclick=()=>{S.mid=b.dataset.mid;S.editingNarr=false;render()});
+ [$('#addm'),$('#addm2')].forEach(b=>b&&(b.onclick=meetingDialog));
+ if(m)bindMeeting(m)}
+
+function meetingPane(m){
+ const docs=S.docs.filter(d=>d.meetingId===m.id).sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||''));
+ const prev=prevMeeting(m);
+ const busy=docs.some(d=>S.jobs[d.id]);
+ const ready=docs.filter(d=>d.status==='ready').length;
+ const fileRows=docs.map(d=>{const j=S.jobs[d.id];const st=j?`${esc(j.label)}<div class="bar"><i style="width:${Math.round((j.pct||0)*100)}%"></i></div>`:d.status==='ready'?`<span class="s-Done">Read · ${d.pageCount||0} page${d.pageCount===1?'':'s'}${d.scanned?' ('+d.scanned+' scanned)':''}</span>`:d.status==='error'?`<span class="err">${esc(d.error||'Failed')}</span>`:'<span class="muted">Interrupted</span>';
+  return`<tr><td><b>${esc(d.name)}</b><br><small>${esc(d.digest?.docType||d.kind||'')}${d.digest?.docDate?' · '+fmtDate(d.digest.docDate):''}</small></td><td>${st}</td><td style="white-space:nowrap;text-align:right">${d.status==='ready'?`<button class="sm ghost" data-view="${esc(d.id)}">View</button>`:''}${!j&&d.status!=='ready'&&d.kind!=='note'?'':''}${!j?`<button class="sm ghost" data-del="${esc(d.id)}" aria-label="Remove ${esc(d.name)}">Remove</button>`:''}</td></tr>`}).join('');
+ const s=m.summary;
+ let sum='';
+ if(s){
+  const groups=KINDS.map(k=>{const es=(s.entries||[]).filter(e=>e.kind===k);if(!es.length)return'';
+   return`<tr><td colspan="4" data-l="" style="border-bottom:0;padding-top:18px;padding-inline-start:0"><span class="tag k-${k}">${KIND_LABEL[k]}s</span></td></tr>`+es.map(e=>`<tr><td><b>${esc(e.title)}</b><br><span class="muted">${esc(e.category||'')}</span></td><td>${esc(e.detail)}</td><td>${e.prior||e.current?`${esc(e.prior||'—')} → <b>${esc(e.current||'—')}</b>`:''}</td><td><small class="muted">${esc(e.source||'')}</small></td></tr>`).join('')}).join('');
+  const prop=s.proposals&&!s.proposals.applied?proposalsBlock(s.proposals):'';
+  sum=`<div class="row" style="justify-content:space-between"><h2>Since ${prev?fmtDate(prev.date):'the start'}</h2><div class="row"><button class="sm" id="copysum">Copy</button><button class="sm" id="editn">${S.editingNarr?'Save':'Edit'}</button></div></div>
+  <p class="muted" style="margin:4px 0 12px">Drafted by Claude on ${fmtDate(s.generatedAt)} from ${s.basis||'this meeting\'s files'}. Check figures against the source before relying on them.</p>
+  ${S.editingNarr?`<textarea id="narr" style="min-height:240px">${esc(s.narrative)}</textarea>`:`<div class="narr">${esc(s.narrative)}</div>`}
+  ${groups?`<div class="sec scroll"><table class="stack"><thead><tr><th>Item</th><th>What happened</th><th>Before → now</th><th>Source</th></tr></thead><tbody>${groups}</tbody></table></div>`:''}${prop}`}
+ return`<div class="panel"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2>${esc(m.title||'Meeting')}</h2><p class="muted" style="margin:4px 0 0">${fmtDate(m.date)}${prev?' · previous meeting '+fmtDate(prev.date):' · first meeting in this project'}</p></div><div class="row"><button class="sm ghost" id="editm">Edit</button><button class="sm ghost" id="delm">Delete</button></div></div>
+ <div class="sec"><h3>Files</h3>
+ <div class="drop" id="drop" style="margin-top:10px"><p style="margin:0 0 10px">Drop files here: PDF (scanned or not), Excel, Word, PowerPoint, images or text.</p><label style="display:inline-block"><span class="sr" style="position:absolute;left:-9999px">Choose files</span><input type="file" id="fin" multiple data-free="1" accept=".pdf,.xlsx,.xls,.xlsm,.csv,.docx,.doc,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp" style="width:auto;max-width:100%;border:0;min-height:0"></label></div>
+ ${docs.length?`<div class="scroll"><table class="files stack" style="margin-top:12px"><thead><tr><th>File</th><th>Status</th><th></th></tr></thead><tbody>${fileRows}</tbody></table></div>`:''}
+ <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">Add notes for this meeting</summary><textarea id="note" placeholder="Paste or type notes from the meeting, a call, or an email…" style="margin-top:8px"></textarea><button class="sm" id="savenote" style="margin-top:8px">Save notes as a file</button></details></div>
+ <div class="sec"><div class="row" style="justify-content:space-between"><h3>Since-last-meeting summary</h3><button class="pri" id="gensum" ${busy||!ready?'disabled':''}>${s?'Redraft summary':'Draft summary'}</button></div>
+ <p class="muted" style="margin:6px 0 14px">${!ready?'Add files first. ':''}Claude compares this meeting's files with ${prev?'the '+fmtDate(prev.date)+' meeting':'nothing earlier yet, so the first summary is a baseline'} and the open action items.</p>
+ <div id="sumout">${sum}</div></div></div>`}
+
+function proposalsBlock(pr){
+ const ups=(pr.actionUpdates||[]).map((u,i)=>{const a=S.actions.find(x=>x.id===u.id);if(!a)return'';return`<label class="chk"><input type="checkbox" checked data-up="${i}"><span><b>${esc(a.text)}</b> → mark <b>${esc(STATUS_LABEL[u.status]||u.status)}</b>${u.note?'<br><span class="muted">'+esc(u.note)+'</span>':''}</span></label>`}).join('');
+ const nws=(pr.newActions||[]).map((n,i)=>`<label class="chk"><input type="checkbox" checked data-new="${i}"><span><b>${esc(n.text)}</b>${n.owner?' · '+esc(n.owner):''}${n.note?'<br><span class="muted">'+esc(n.note)+'</span>':''}</span></label>`).join('');
+ if(!ups&&!nws)return'';
+ return`<div class="sec panel" style="background:var(--soft)"><h3>Suggested action item changes</h3><p class="muted" style="margin:4px 0 8px">Untick anything you don't want, then apply.</p>${ups?'<h4 style="margin:12px 0 0">Status updates</h4>'+ups:''}${nws?'<h4 style="margin:12px 0 0">New action items</h4>'+nws:''}<div class="row" style="margin-top:12px"><button class="pri" id="applyp">Apply selected</button><button class="ghost" id="skipp">Dismiss</button></div></div>`}
+
+function bindMeeting(m){
+ const pid=S.pid;
+ $('#editm').onclick=()=>meetingDialog(m);
+ $('#delm').onclick=()=>confirmDlg('Delete this meeting?','Its files, extracted text and summary will be removed. Action items stay.',async()=>{for(const d of S.docs.filter(d=>d.meetingId===m.id))await deleteDoc(d);await db.doc(P.meetings(pid)+'/'+m.id).delete();S.mid=null});
+ const fin=$('#fin'),drop=$('#drop');
+ fin.onchange=()=>{addFiles([...fin.files],m);fin.value=''};
+ drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');
+ drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');addFiles([...e.dataTransfer.files],m)};
+ $('#savenote').onclick=()=>{const t=$('#note').value.trim();if(!t)return;$('#note').value='';addFiles([new File([t],'Notes '+today()+'.txt',{type:'text/plain'})],m,'note')};
+ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>viewDoc(S.docs.find(d=>d.id===b.dataset.view)));
+ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const d=S.docs.find(x=>x.id===b.dataset.del);confirmDlg('Remove '+d.name+'?','Its extracted text goes too. Redraft the summary afterwards if needed.',()=>deleteDoc(d))});
+ $('#gensum').onclick=()=>draftSummary(m);
+ const cs=$('#copysum');if(cs)cs.onclick=()=>copySummary(m);
+ const en=$('#editn');if(en)en.onclick=async()=>{if(S.editingNarr){const v=$('#narr').value;S.editingNarr=false;await patch(P.meetings(pid)+'/'+m.id,{summary:{narrative:v}});}else S.editingNarr=true;render()};
+ const ap=$('#applyp');if(ap)ap.onclick=()=>applyProposals(m);
+ const sk=$('#skipp');if(sk)sk.onclick=()=>patch(P.meetings(pid)+'/'+m.id,{summary:{proposals:{applied:true}}})}
+
+function meetingDialog(m){
+ const edit=m&&m.id;const d=$('#dlg');
+ d.innerHTML=`<form method="dialog" id="mf" style="display:grid;gap:12px"><h2>${edit?'Edit meeting':'Add meeting'}</h2>
+ <label>Meeting date<input type="date" id="mf-date" required value="${esc(edit?m.date:today())}"></label>
+ <label>Title<input id="mf-title" value="${esc(edit?m.title:'Board meeting')}"></label>
+ <div class="row"><button class="pri" value="ok">${edit?'Save':'Add meeting'}</button><button value="cancel" class="ghost" formnovalidate>Cancel</button></div></form>`;
+ d.showModal();
+ $('#mf').onsubmit=async e=>{if(e.submitter?.value==='cancel')return;e.preventDefault();const date=$('#mf-date').value,title=$('#mf-title').value.trim()||'Meeting';d.close();
+  try{if(edit)await patch(P.meetings(S.pid)+'/'+m.id,{date,title});else{const id=uid();await put(P.meetings(S.pid)+'/'+id,{date,title,createdAt:today()});S.mid=id}render()}catch(err){toast('Could not save: '+(err.code||err.message))}}}
+
+function confirmDlg(title,body,fn){const d=$('#dlg');d.innerHTML=`<h2>${esc(title)}</h2><p>${esc(body)}</p><div class="row"><button class="pri" id="cy">Yes, delete</button><button class="ghost" id="cn">Cancel</button></div>`;d.showModal();
+ $('#cn').onclick=()=>d.close();$('#cy').onclick=async()=>{d.close();try{await fn()}catch(e){toast('Failed: '+(e.code||e.message))}render()}}
+
+async function viewDoc(d){const dl=$('#dlg');dl.innerHTML=`<h2>${esc(d.name)}</h2><p class="muted">Loading…</p>`;dl.showModal();
+ const snap=await db.collection(P.pages(S.pid,d.id)).get();const pages=snap.docs.map(x=>x.data()).sort((a,b)=>a.n-b.n);
+ const g=d.digest||{};const li=(t,a)=>a&&a.length?`<h3 style="margin-top:16px">${t}</h3><ul>${a.map(x=>`<li>${esc(x.text||(x.label+': '+x.value+(x.period?' ('+x.period+')':'')))}${x.owner?' · '+esc(x.owner):''}${x.pages?' <span class="muted">p. '+esc(x.pages)+'</span>':''}</li>`).join('')}</ul>`:'';
+ dl.innerHTML=`<div class="row" style="justify-content:space-between"><h2>${esc(d.name)}</h2><button class="sm" id="dx">Close</button></div>
+ ${d.assetId?`<p><a href="/_blob/${esc(d.assetId)}" target="_blank" rel="noopener">Open original file</a></p>`:''}
+ ${g.summary?`<p>${esc(g.summary)}</p>`:''}${li('Key figures',g.keyFigures)}${li('Decisions',g.decisions)}${li('Action items mentioned',g.actionItems)}${li('Risks',g.risks)}${li('Opportunities',g.opportunities)}
+ <details style="margin-top:16px"><summary style="cursor:pointer;font-weight:600">Text Claude read (${pages.length} page${pages.length===1?'':'s'})</summary><div class="prose">${pages.map(p=>`<b>Page ${p.n}${p.scanned?' (scanned)':''}</b>\n${esc(p.text)}`).join('\n\n')}</div></details>`;
+ $('#dx').onclick=()=>dl.close()}
+
+async function deleteDoc(d){const pid=S.pid;const snap=await db.collection(P.pages(pid,d.id)).get();for(const x of snap.docs)await db.doc(P.pages(pid,d.id)+'/'+x.id).delete();
+ if(d.assetId&&assets){try{await assets.delete(d.assetId)}catch(e){}}await db.doc(P.docs(pid)+'/'+d.id).delete()}
+
+/* ---------- file reading ---------- */
+const ext=n=>(n.split('.').pop()||'').toLowerCase();
+const queue=[];let running=false;
+function addFiles(files,m,kind){
+ if(!sample){toast('Claude is not available in this view, so files cannot be read.');return}
+ for(const f of files){const e=ext(f.name);
+  if(e==='ppt'){toast(f.name+': save old .ppt files as .pptx or PDF first.',6000);continue}
+  const id=uid();const rec={name:f.name,size:f.size,kind:kind||kindOf(e),meetingId:m.id,status:'reading',createdAt:new Date().toISOString()};
+  S.jobs[id]={label:'Waiting…',pct:0};
+  put(P.docs(S.pid)+'/'+id,rec).catch(err=>toast('Could not save: '+(err.code||err.message)));
+  queue.push({id,file:f,pid:S.pid,rec,project:proj()})}
+ render();run()}
+function kindOf(e){return{pdf:'PDF',xlsx:'Spreadsheet',xls:'Spreadsheet',xlsm:'Spreadsheet',csv:'Spreadsheet',docx:'Word',doc:'Word',pptx:'Presentation',txt:'Text',md:'Text',png:'Image',jpg:'Image',jpeg:'Image',webp:'Image'}[e]||'File'}
+async function run(){if(running)return;running=true;
+ while(queue.length){const job=queue.shift();try{await processFile(job)}catch(err){console.error(err);
+   const msg=err.code==='not_granted'?'Claude access was declined':err.code==='rate_limited'?'Claude usage limit reached; try again later':err.code?('Claude error: '+err.code):(err.message||'Failed');
+   await patch(P.docs(job.pid)+'/'+job.id,{status:'error',error:msg}).catch(()=>{})}
+  delete S.jobs[job.id];render()}
+ running=false}
+function prog(id,label,pct){S.jobs[id]={label,pct};const a=document.activeElement;if(!(a&&/INPUT|TEXTAREA/.test(a.tagName)))render()}
+
+async function processFile({id,file,pid,project}){
+ const e=ext(file.name);const path=P.docs(pid)+'/'+id;let pages=[];let scanned=0;
+ prog(id,'Opening…',0.02);
+ if(assets&&(e==='pdf'||/^(png|jpe?g|webp)$/.test(e))){try{const a=await assets.upload(file);await patch(path,{assetId:a.id})}catch(err){console.warn('asset upload',err)}}
+ if(e==='pdf'){const r=await readPdf(file,id,project);pages=r.pages;scanned=r.scanned}
+ else if(/^(png|jpe?g|webp)$/.test(e)){const blobs=await splitImage(file);const t=await transcribe(blobs.map(b=>[b]),file.name,project,1,id);pages=[{n:1,text:t[0],scanned:true}];scanned=1}
+ else if(/^(xlsx|xls|xlsm|csv)$/.test(e)){pages=await readSheet(file)}
+ else if(e==='docx'){pages=await readDocx(file)}
+ else if(e==='doc'){pages=[{n:1,text:await readDoc(file)}]}
+ else if(e==='pptx'){pages=await readPptx(file)}
+ else{pages=[{n:1,text:await file.text()}]}
+ prog(id,'Saving text…',0.8);
+ for(const p of pages){await put(P.pages(pid,id)+'/'+String(p.n).padStart(4,'0'),{n:p.n,text:(p.text||'').slice(0,200000),scanned:!!p.scanned})}
+ await patch(path,{pageCount:pages.length,scanned,status:'digesting'});
+ prog(id,'Claude is pulling out key points…',0.85);
+ const digest=await digestDoc(pages,file.name,project);
+ await patch(path,{status:'ready',digest,error:''})}
+
+async function readPdf(file,id,project){
+ const pdfjs=await lib('pdf');const buf=new Uint8Array(await file.arrayBuffer());
+ const doc=await pdfjs.getDocument({data:buf,isEvalSupported:false}).promise;const n=doc.numPages;const pages=[];const scans=[];
+ for(let i=1;i<=n;i++){prog(id,`Reading page ${i} of ${n}…`,0.05+0.25*i/n);const pg=await doc.getPage(i);const tc=await pg.getTextContent();
+  const text=textFromItems(tc.items);
+  if(text.replace(/\s/g,'').length<60){scans.push(i);pages.push({n:i,text:'',scanned:true})}else pages.push({n:i,text})}
+ if(scans.length){const per=Math.max(1,Math.floor((limits?.images?.maxCount||6)/2));const batch=Math.min(3,per);
+  for(let b=0;b<scans.length;b+=batch){const nums=scans.slice(b,b+batch);prog(id,`Claude is reading scanned page${nums.length>1?'s':''} ${nums[0]}${nums.length>1?'–'+nums[nums.length-1]:''} of ${n}…`,0.3+0.5*b/scans.length);
+   const imgs=[];for(const k of nums){const pg=await doc.getPage(k);imgs.push(await renderHalves(pg))}
+   const texts=await transcribe(imgs,file.name,project,nums[0],id,nums);
+   nums.forEach((k,j)=>pages[k-1].text=texts[j]||'')}}
+ return{pages,scanned:scans.length}}
+function textFromItems(items){let out='',lastY=null,lastX=null;for(const it of items){if(!it.str&&!it.hasEOL)continue;const t=it.transform||[1,0,0,1,0,0];const y=Math.round(t[5]),x=t[4],fs=Math.abs(t[0])||10;
+  if(lastY!==null&&Math.abs(y-lastY)>2)out+='\n';else if(out&&!/\s$/.test(out)&&(lastX===null||x-lastX>fs*0.2))out+=' ';
+  out+=it.str;lastY=y;lastX=x+(it.width||0);if(it.hasEOL){out+='\n';lastY=null;lastX=null}}
+ return out.replace(/[ \t]+\n/g,'\n').trim()}
+async function renderHalves(pg){const v0=pg.getViewport({scale:1});const scale=1400/Math.max(v0.width,1);const v=pg.getViewport({scale});
+ const c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+ await pg.render({canvasContext:ctx,viewport:v}).promise;return cutHalves(c)}
+async function cutHalves(c){const h=c.height,w=c.width;const tall=h>w*1.1;const parts=tall?[[0,Math.round(h*0.54)],[Math.round(h*0.46),h]]:[[0,h]];const out=[];
+ for(const [y0,y1] of parts){const o=document.createElement('canvas');o.width=w;o.height=y1-y0;const x=o.getContext('2d');x.drawImage(c,0,y0,w,y1-y0,0,0,w,y1-y0);out.push(await new Promise(r=>o.toBlob(r,'image/jpeg',0.82)))}return out}
+async function splitImage(file){const bmp=await createImageBitmap(file);const sc=Math.min(1,1400/bmp.width);const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);return cutHalves(c)}
+
+async function transcribe(pageImgs,name,project,first,id,nums){
+ nums=nums||pageImgs.map((_,i)=>first+i);
+ const images=pageImgs.flat();
+ const order=pageImgs.map((p,i)=>`page ${nums[i]}: ${p.length===2?'2 images (top part, then bottom part; they overlap a little, so do not repeat lines that appear in both)':'1 image'}`).join('; ');
+ const prompt=`You are transcribing scanned pages of the document "${name}" for ${project?.name||'a board'}. The images, in order, are: ${order}.
+Transcribe every page completely and faithfully. Keep every number exactly as printed, including commas, decimals, $ signs, % signs and parentheses for negatives. Keep account numbers and line labels. Render tables as Markdown tables with the column headers. Mark handwriting as [handwritten: ...] and illegible text as [illegible]. Do not summarise or add commentary.
+Output format: for each page, a line "=== Page N ===" followed by its transcription.`;
+ const {text}=await sample(prompt,{images,modelTier:'default'});
+ const res=nums.map(()=>'');const parts=text.split(/^=== ?Page (\d+) ?===\s*$/m);
+ if(parts.length<3){res[0]=text;return res}
+ for(let i=1;i<parts.length;i+=2){const k=nums.indexOf(Number(parts[i]));if(k>=0)res[k]=(res[k]?res[k]+'\n':'')+parts[i+1].trim()}
+ return res}
+
+async function readSheet(file){const X=await lib('xlsx');const wb=X.read(new Uint8Array(await file.arrayBuffer()),{type:'array',cellDates:true});
+ return wb.SheetNames.map((n,i)=>({n:i+1,text:`Sheet: ${n}\n`+X.utils.sheet_to_csv(wb.Sheets[n],{blankrows:false,FS:' | '}).replace(/( \| )+$/gm,'')}))}
+async function readDocx(file){const M=await lib('mammoth');const r=await M.convertToHtml({arrayBuffer:await file.arrayBuffer()});
+ const dom=new DOMParser().parseFromString(r.value,'text/html');const lines=[];
+ for(const el of dom.body.children){if(el.tagName==='TABLE'){for(const tr of el.querySelectorAll('tr'))lines.push([...tr.children].map(c=>c.textContent.trim()).join(' | '))}else if(/^[OU]L$/.test(el.tagName)){for(const li of el.querySelectorAll('li'))lines.push('- '+li.textContent.trim())}else lines.push(el.textContent.trim())}
+ const t=lines.join('\n');return chunkPages(t)}
+function chunkPages(t){const out=[];const size=6000;for(let i=0;i<t.length||i===0;i+=size){out.push({n:out.length+1,text:t.slice(i,i+size)});if(!t.length)break}return out}
+async function readDoc(file){const X=await lib('xlsx');const u8=new Uint8Array(await file.arrayBuffer());
+ try{const cfb=X.CFB.read(u8,{type:'array'});const get=n=>{const e=X.CFB.find(cfb,n);return e&&e.content?new Uint8Array(e.content):null};
+  const wd=get('WordDocument');const dv=new DataView(wd.buffer,wd.byteOffset,wd.byteLength);
+  const flags=dv.getUint16(0x0A,true);const tbl=get((flags&0x0200)?'1Table':'0Table');const fcClx=dv.getUint32(0x01A2,true),lcbClx=dv.getUint32(0x01A6,true);
+  const tv=new DataView(tbl.buffer,tbl.byteOffset,tbl.byteLength);let p=fcClx;const end=fcClx+lcbClx;
+  while(p<end&&tbl[p]===1){p+=3+tv.getUint16(p+1,true)}
+  if(tbl[p]!==2)throw new Error('no piece table');const lcb=tv.getUint32(p+1,true);p+=5;const n=(lcb-4)/12;let out='';const dec=new TextDecoder('windows-1252'),dec16=new TextDecoder('utf-16le');
+  for(let i=0;i<n;i++){const cp0=tv.getUint32(p+i*4,true),cp1=tv.getUint32(p+(i+1)*4,true);const pcd=p+(n+1)*4+i*8;let fc=tv.getUint32(pcd+2,true);const comp=fc&0x40000000;fc&=0x3FFFFFFF;const len=cp1-cp0;
+   out+=comp?dec.decode(wd.subarray(fc/2,fc/2+len)):dec16.decode(wd.subarray(fc,fc+len*2))}
+  out=out.replace(/\x13[^\x14\x15]*\x14?/g,'').replace(/[\x14\x15]/g,'').replace(/\x07/g,'\t').replace(/\r/g,'\n').replace(/[\x0b\x0c]/g,'\n').replace(/[\x00-\x08\x0e-\x1f]/g,'').replace(/\n{3,}/g,'\n\n');
+  return out.trim()}catch(e){console.warn('doc parse fallback',e);
+  const s=new TextDecoder('windows-1252').decode(u8);return(s.match(/[\x20-\x7e\u00a0-\u00ff\r\n\t]{12,}/g)||[]).join('\n')}}
+async function readPptx(file){const Z=await lib('jszip');const z=await Z.loadAsync(await file.arrayBuffer());
+ const slides=Object.keys(z.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a,b)=>parseInt(a.match(/\d+/))-parseInt(b.match(/\d+/)));const out=[];
+ const txt=xml=>{const d=new DOMParser().parseFromString(xml,'application/xml');return[...d.getElementsByTagName('a:p')].map(p=>[...p.getElementsByTagName('a:t')].map(t=>t.textContent).join('')).filter(Boolean).join('\n')};
+ for(const s of slides){const k=s.match(/slide(\d+)/)[1];let t=txt(await z.file(s).async('string'));const nf=z.file(`ppt/notesSlides/notesSlide${k}.xml`);if(nf){const nt=txt(await nf.async('string')).replace(/^\d+$/gm,'').trim();if(nt)t+='\n[Speaker notes] '+nt}
+  out.push({n:Number(k),text:t})}
+ return out}
+
+/* ---------- Claude analysis ---------- */
+const DIGEST_SHAPE=`{"docType":"agenda|minutes|financials|budget|reserves|report|memo|presentation|notes|other","docDate":"YYYY-MM-DD or empty","summary":"3-6 plain sentences","keyFigures":[{"label":"","value":"","period":"","pages":"3"}],"decisions":[{"text":"","pages":""}],"actionItems":[{"text":"","owner":"","due":"","pages":""}],"risks":[{"text":"","pages":""}],"opportunities":[{"text":"","pages":""}]}`;
+async function digestDoc(pages,name,project){
+ const full=pages.map(p=>`--- page ${p.n} ---\n${p.text}`).join('\n');
+ const chunks=[];const max=150000;for(let i=0;i<full.length;i+=max)chunks.push(full.slice(i,i+max));if(!chunks.length)chunks.push('(empty)');
+ const parts=[];
+ for(let i=0;i<chunks.length;i++){
+  const prompt=`You help ${project?.name||'a board'} (${project?.kind||'board'}; fiscal year starts ${project?.fiscal||'January'}) track what changes from meeting to meeting.
+Read this text from "${name}"${chunks.length>1?` (part ${i+1} of ${chunks.length})`:''} and pull out what a ${(project?.kind||'board').toLowerCase()} member needs: the document's type and date, a short plain summary, the key figures (budget lines, actuals vs budget, variances, balances, reserves, dues, headcount, enrollment, any totals; up to 40, with the period each figure covers and the page), decisions made or requested, action items or follow-ups (with owner when named), risks, and opportunities. Quote figures exactly as written. Leave a list empty rather than guess.
+Reply with only JSON in this shape: ${DIGEST_SHAPE}
+
+TEXT:
+${chunks[i]}`;
+  parts.push(await sample.json(prompt,{modelTier:'default'}))}
+ if(parts.length===1)return trimDigest(parts[0]);
+ const m={docType:parts[0].docType,docDate:parts[0].docDate,summary:parts.map(p=>p.summary).join(' ')};
+ for(const k of ['keyFigures','decisions','actionItems','risks','opportunities'])m[k]=parts.flatMap(p=>p[k]||[]);return trimDigest(m)}
+function trimDigest(d){d=d&&typeof d==='object'?d:{};const o={docType:String(d.docType||''),docDate:String(d.docDate||''),summary:String(d.summary||'')};
+ for(const k of ['keyFigures','decisions','actionItems','risks','opportunities'])o[k]=(Array.isArray(d[k])?d[k]:[]).slice(0,60).map(x=>{const r={};for(const f in x)r[f]=String(x[f]??'').slice(0,600);return r});return o}
+
+async function draftSummary(m){
+ const pid=S.pid,p=proj();const btn=$('#gensum');const out=$('#sumout');
+ const prev=prevMeeting(m);
+ const pack=(meet)=>S.docs.filter(d=>d.meetingId===meet.id&&d.status==='ready').map(d=>({file:d.name,...d.digest}));
+ const cur=pack(m),before=prev?pack(prev):[];
+ const acts=S.actions.filter(a=>a.status==='Active').map(a=>({id:a.id,text:a.text,owner:a.owner||'',added:a.dateAdded,updated:a.dateUpdated,notes:a.notes||''}));
+ let prompt=`You prepare the "since last meeting" brief for ${p.name} (${p.kind}; meets ${p.cadence}; fiscal year starts ${p.fiscal}).
+Current meeting: ${m.title} on ${m.date}.
+${prev?`Previous meeting: ${prev.title} on ${prev.date}.`:'There is no earlier meeting on file, so treat this as the baseline: describe where things stand.'}
+
+Write for a busy ${p.kind.toLowerCase()} member. Focus on what changed since the previous meeting: budget and financial movements (actual vs budget, forecast changes, balances, reserves), new or changed risks, opportunities, decisions made or needed, and progress on follow-ups. Use exact figures from the files and say which file each came from. Do not invent numbers. If something in the previous meeting is not mentioned now, you may note it as not updated.
+
+Return JSON only, in this shape:
+{"narrative":"4-8 short paragraphs of plain prose, the most important point first","entries":[{"kind":"change|risk|opportunity|decision|update","category":"e.g. Budget, Reserves, Operations, Old business, New business, Governance, Enrollment","title":"short","detail":"1-2 sentences","prior":"value or state at the previous meeting, or empty","current":"value or state now, or empty","source":"file name and page"}],"actionUpdates":[{"id":"existing action id","status":"Active|Done|Closed","note":"why, citing the file"}],"newActions":[{"text":"","owner":"","note":"where it came from"}]}
+Use "Closed" only for items dropped or abandoned without being done. Only propose an action update when the files give evidence. Do not propose new actions that duplicate open ones.
+
+OPEN ACTION ITEMS:
+${JSON.stringify(acts)}
+
+THIS MEETING'S FILES (key points extracted from each):
+${JSON.stringify(cur)}
+${prev?`\nPREVIOUS MEETING'S FILES:\n${JSON.stringify(before)}\n\nPREVIOUS MEETING'S SUMMARY:\n${prev.summary?.narrative||'(none)'}`:''}`;
+ if(prompt.length>240000)prompt=prompt.slice(0,240000);
+ btn.disabled=true;btn.textContent='Drafting…';out.innerHTML='<p class="muted">Claude is comparing this meeting with the last one. This usually takes under a minute.</p>';
+ try{const r=await sample.json(prompt,{modelTier:'complex'});
+  const entries=(Array.isArray(r.entries)?r.entries:[]).map(e=>({kind:KINDS.includes(e.kind)?e.kind:'update',category:String(e.category||''),title:String(e.title||''),detail:String(e.detail||''),prior:String(e.prior||''),current:String(e.current||''),source:String(e.source||'')}));
+  const actionUpdates=(Array.isArray(r.actionUpdates)?r.actionUpdates:[]).filter(u=>S.actions.some(a=>a.id===u.id)&&STATUSES.includes(u.status));
+  const newActions=(Array.isArray(r.newActions)?r.newActions:[]).filter(n=>n&&n.text).map(n=>({text:String(n.text),owner:String(n.owner||''),note:String(n.note||'')}));
+  await put(P.meetings(pid)+'/'+m.id,{...S.meetings.find(x=>x.id===m.id),id:undefined,summary:{narrative:String(r.narrative||''),entries,generatedAt:today(),basis:`${cur.length} file${cur.length===1?'':'s'}${prev?' compared with '+before.length+' from '+fmtDate(prev.date):''}`,proposals:{actionUpdates,newActions,applied:false}}});
+ }catch(e){out.innerHTML=`<p class="err">Could not draft the summary (${esc(e.code||e.message)}). ${e.code==='rate_limited'?'Your Claude usage limit was reached; try again later.':'Try again.'}</p>`;btn.disabled=false;btn.textContent='Draft summary'}}
+
+async function applyProposals(m){const pr=m.summary.proposals;const pid=S.pid;const d=today();
+ for(const el of document.querySelectorAll('[data-up]:checked')){const u=pr.actionUpdates[+el.dataset.up];const a=S.actions.find(x=>x.id===u.id);if(!a)continue;
+  await patch(P.actions(pid)+'/'+a.id,{status:u.status,dateUpdated:d,notes:((a.notes?a.notes+'\n':'')+d+': '+u.note).slice(0,4000)})}
+ for(const el of document.querySelectorAll('[data-new]:checked')){const n=pr.newActions[+el.dataset.new];
+  await put(P.actions(pid)+'/'+uid(),{text:n.text,owner:n.owner,status:'Active',dateAdded:d,dateUpdated:d,notes:n.note?d+': '+n.note:'',meetingId:m.id})}
+ await patch(P.meetings(pid)+'/'+m.id,{summary:{proposals:{applied:true}}});toast('Action items updated')}
+
+async function copySummary(m){const s=m.summary;const prev=prevMeeting(m);
+ let t=`${proj().name}: ${m.title}, ${m.date}\nSince ${prev?prev.date:'the start'}\n\n${s.narrative}\n`;
+ for(const k of KINDS){const es=(s.entries||[]).filter(e=>e.kind===k);if(!es.length)continue;t+=`\n${KIND_LABEL[k]}s\n`+es.map(e=>`- ${e.title}: ${e.detail}${e.prior||e.current?` (${e.prior||'—'} → ${e.current||'—'})`:''}${e.source?' ['+e.source+']':''}`).join('\n')+'\n'}
+ try{await navigator.clipboard.writeText(t);toast('Summary copied')}catch(e){const d=$('#dlg');d.innerHTML=`<h2>Copy the summary</h2><textarea style="min-height:50vh" readonly>${esc(t)}</textarea><button class="sm" id="cx" style="margin-top:8px">Close</button>`;d.showModal();$('#cx').onclick=()=>d.close()}}
+
+/* ---------- action items ---------- */
+function renderActions(app,p){
+ const f=S.actFilter;const list=S.actions.filter(a=>f==='All'||a.status===f).sort((a,b)=>(b.dateUpdated||'').localeCompare(a.dateUpdated||''));
+ const cnt=s=>S.actions.filter(a=>s==='All'||a.status===s).length;
+ const mt=id=>{const m=S.meetings.find(x=>x.id===id);return m?fmtDate(m.date):''};
+ app.innerHTML=`<h1>Action items</h1><p class="lede">${esc(p.name)} · ${cnt('Active')} active, ${cnt('Done')} done, ${cnt('Closed')} closed without being done.</p>
+ <div class="tabs" role="tablist">${['Active','Done','Closed','All'].map(s=>`<button role="tab" data-f="${s}" class="${f===s?'on':''}" aria-selected="${f===s}">${s==='Closed'?'Closed (not done)':s} · ${cnt(s)}</button>`).join('')}</div>
+ <form id="newa" class="row" style="margin-bottom:16px"><input id="na-text" placeholder="New action item" style="flex:3 1 260px"><input id="na-owner" placeholder="Owner" style="flex:1 1 140px"><button class="pri">Add</button></form>
+ ${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Action</th><th>Owner</th><th>Status</th><th>Added</th><th>Updated</th><th>Notes</th></tr></thead><tbody>${list.map(a=>`<tr data-aid="${esc(a.id)}"><td><b>${esc(a.text)}</b>${a.meetingId?`<br><small class="muted">From ${mt(a.meetingId)} meeting</small>`:''}</td>
+ <td><input value="${esc(a.owner||'')}" data-k="owner" aria-label="Owner" style="min-width:110px"></td>
+ <td><select data-k="status" aria-label="Status" class="s-${esc(a.status)}">${STATUSES.map(s=>`<option value="${s}" ${a.status===s?'selected':''}>${STATUS_LABEL[s]}</option>`).join('')}</select></td>
+ <td>${fmtDate(a.dateAdded)}</td><td>${fmtDate(a.dateUpdated)}</td><td><small style="white-space:pre-wrap">${esc(a.notes||'')}</small><br><button class="sm ghost" data-note>Add note</button><button class="sm ghost" data-dela>Delete</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="panel empty">${S.actions.length?'Nothing in this list.':'No action items yet. Add one above, or draft a meeting summary and apply its suggestions.'}</div>`}`;
+ app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.actFilter=b.dataset.f;render()});
+ $('#newa').onsubmit=async e=>{e.preventDefault();const t=$('#na-text').value.trim();if(!t)return;const d=today();const o=$('#na-owner').value.trim();$('#na-text').value='';$('#na-owner').value='';
+  await put(P.actions(S.pid)+'/'+uid(),{text:t,owner:o,status:'Active',dateAdded:d,dateUpdated:d,notes:''}).catch(err=>toast('Could not save: '+(err.code||err.message)))};
+ app.querySelectorAll('tr[data-aid]').forEach(tr=>{const id=tr.dataset.aid;const a=()=>S.actions.find(x=>x.id===id);const path=P.actions(S.pid)+'/'+id;
+  tr.querySelectorAll('[data-k]').forEach(el=>el.onchange=async()=>{const k=el.dataset.k;if(a()[k]===el.value)return;await patch(path,{[k]:el.value,dateUpdated:today()}).catch(err=>toast('Could not save: '+(err.code||err.message)))});
+  tr.querySelector('[data-note]').onclick=()=>{const d=$('#dlg');d.innerHTML=`<form id="nf" style="display:grid;gap:12px"><h2>Add a note</h2><p class="muted" style="margin:0">${esc(a().text)}</p><textarea id="nf-t" required></textarea><div class="row"><button class="pri">Save note</button><button type="button" class="ghost" id="nf-c">Cancel</button></div></form>`;d.showModal();
+   $('#nf-c').onclick=()=>d.close();$('#nf').onsubmit=async e=>{e.preventDefault();const t=$('#nf-t').value.trim();d.close();if(!t)return;const dd=today();await patch(path,{notes:((a().notes?a().notes+'\n':'')+dd+': '+t).slice(0,4000),dateUpdated:dd})}};
+  tr.querySelector('[data-dela]').onclick=()=>confirmDlg('Delete this action item?',a().text,()=>db.doc(path).delete())})}
+
+/* ---------- settings ---------- */
+function renderSettings(app,p){
+ app.innerHTML=`<h1>Settings</h1><p class="lede">${esc(p.name)}</p><div class="panel" style="max-width:640px;margin-top:20px"><form id="ps" style="display:grid;gap:12px">
+ <label>Name<input id="ps-name" value="${esc(p.name)}"></label>
+ <label>Type<select id="ps-kind">${['Board','Committee','Business unit','Other'].map(x=>`<option ${p.kind===x?'selected':''}>${x}</option>`).join('')}</select></label>
+ <label>Meets<select id="ps-cad">${['Monthly','Bi-monthly','Quarterly','Weekly','Annual','As needed'].map(x=>`<option ${p.cadence===x?'selected':''}>${x}</option>`).join('')}</select></label>
+ <label>Fiscal year starts<select id="ps-fy">${['January','February','March','April','May','June','July','August','September','October','November','December'].map(x=>`<option ${p.fiscal===x?'selected':''}>${x}</option>`).join('')}</select></label>
+ <button class="pri">Save</button></form></div>
+ <div class="panel" style="max-width:640px;margin-top:20px"><h3>Delete project</h3><p class="muted">Removes this project's meetings, files, summaries and action items. Other projects are not affected.</p><button id="delp">Delete ${esc(p.name)}</button></div>`;
+ $('#ps').onsubmit=async e=>{e.preventDefault();await patch(P.proj(p.id),{name:$('#ps-name').value.trim()||p.name,kind:$('#ps-kind').value,cadence:$('#ps-cad').value,fiscal:$('#ps-fy').value});toast('Saved')};
+ $('#delp').onclick=()=>confirmDlg('Delete '+p.name+'?','This cannot be undone.',async()=>{for(const d of S.docs)await deleteDoc(d);for(const m of S.meetings)await db.doc(P.meetings(p.id)+'/'+m.id).delete();for(const a of S.actions)await db.doc(P.actions(p.id)+'/'+a.id).delete();await db.doc(P.proj(p.id)).delete();location.hash=''})}
+
+/* ---------- boot ---------- */
+(async()=>{
+ if(!window.claude){S.dbOk=false;render();return}
+ db=await claude.use('db');
+ if(!db){S.dbOk=false;render();return}
+ const t=setTimeout(()=>{if(!S.projLoaded){S.loadNote='Still waiting for saved data…';render()}},10000);
+ db.collection('projects').onSnapshot(snap=>{S.projects=snap.docs.map(d=>({id:d.id,...d.data()}));if(!snap.metadata.fromCache){S.projLoaded=true;clearTimeout(t);S.loadNote=''}render()},e=>{clearTimeout(t);S.projLoaded=true;S.loadNote='Could not load projects ('+e.code+').';render()});
+ route();
+ claude.use('sample').then(async s=>{sample=s;if(s)limits=await s.limits().catch(()=>null)});
+ claude.use('assets').then(a=>assets=a);
+})();
+window.__oiq={readPdf,readSheet,readDocx,readDoc,readPptx,textFromItems,S,set sample(v){sample=v},set limits(v){limits=v}};
+}
+</script>
+</body>
+</html>
