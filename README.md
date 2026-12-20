@@ -1,6 +1,6 @@
 # OperatorIQ
 
-Meeting-to-meeting tracker for boards and committees. Each project (board, committee, business unit) is kept separate. Upload a meeting's files, Claude reads them (including scanned PDFs), drafts a since-last-meeting summary, and suggests action item updates.
+Meeting-to-meeting tracker for boards and committees. Each project (board, committee, business unit) is kept separate. Upload a meeting's files, Claude reads them (including scanned PDFs), builds a since-last-meeting table of key items (no AI narrative), and suggests action items to keep or close.
 
 ## How it runs
 
