@@ -96,7 +96,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .atiles .t-a{grid-area:1/1/2/3}.atiles .conn{grid-area:2/1/3/3}.atiles .t-o{grid-area:3/1}.atiles .t-c{grid-area:3/2}
 .atiles .conn i:nth-child(2){left:calc(25% - 2px);right:calc(25% - 2px)}.atiles .conn i:nth-child(3){left:calc(25% - 3px)}.atiles .conn i:nth-child(4){right:calc(25% - 3px)}
 .tile.zero b{color:var(--mute)}
-.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{min-height:26px;padding:0 8px;font-size:12px;border-width:1px}
+.seg{display:flex;flex-direction:column;gap:3px;align-items:stretch;min-width:128px}.seg button{white-space:nowrap;min-height:24px;padding:0 8px;font-size:12px;border-width:1px;text-align:left}
+.vradio{display:grid;gap:3px}.vradio label{display:flex;gap:6px;align-items:center;flex-direction:row;color:var(--ink);white-space:nowrap}.vradio input{width:14px;min-height:14px;height:14px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0;border-top:2px solid var(--ink);margin-top:20px}
 .stats div{padding:8px;border-bottom:1px solid var(--rule)}
 .stats b{display:block;font-size:24px;line-height:1.1}
@@ -131,7 +132,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const toast=(m,ms=3500)=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms)};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const STATUSES=['Active','Done','Closed'];
-const STATUS_LABEL={Active:'Keep',Done:'Closed (done)',Closed:'Closed (no action)'};
+const STATUS_LABEL={Active:'Open',Done:'Closed (done)',Closed:'Closed (no action)'};
 const KINDS=['change','risk','opportunity','decision','update'];
 const KIND_LABEL={change:'Change',risk:'Risk',opportunity:'Opportunity',decision:'Decision',update:'Update'};
 
@@ -172,6 +173,10 @@ function openProject(pid){S.subs.forEach(u=>u());S.subs=[];S.pid=pid;S.meetings=
  on('meetings',db.collection(P.meetings(pid)));on('docs',db.collection(P.docs(pid)));on('actions',db.collection(P.actions(pid)))}
 
 const proj=()=>S.projects.find(p=>p.id===S.pid);
+const firstMeeting=a=>S.meetings.find(x=>x.id===a.meetingId);
+const firstDate=a=>firstMeeting(a)?.date||a.dateAdded||'';
+const firstLabel=a=>{const fm=firstMeeting(a);return fm?fmtDate(fm.date)+(fm.title?' · '+esc(fm.title):''):'<span class="muted">Added '+fmtDate(a.dateAdded)+'</span>'};
+const statusSeg=a=>`<div class="seg" role="group" aria-label="Status">${STATUSES.map(st=>`<button class="${a.status===st?'pri':''}" data-st="${st}" aria-pressed="${a.status===st}">${STATUS_LABEL[st]}</button>`).join('')}</div>`;
 const sortedMeetings=()=>[...S.meetings].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
 const prevMeeting=m=>sortedMeetings().find(x=>(x.date||'')<(m.date||'')&&x.id!==m.id);
 
@@ -291,21 +296,25 @@ function meetingPane(m){
  <input type="file" id="fin" multiple data-free="1" hidden accept=".pdf,.xlsx,.xls,.xlsm,.csv,.docx,.doc,.pptx,.txt,.md,.png,.jpg,.jpeg,.webp">
  <div class="sec"><div class="row" style="justify-content:space-between"><h3>Since-last-meeting table</h3><div class="row">${s?'<button class="sm" id="copysum">Copy</button>':''}<button class="sm pri" id="gensum" ${busy||!ready?'disabled':''}>${s?'Rebuild table':'Build table'}</button></div></div>
  ${s?'':`<p class="muted" style="margin:6px 0 0">${!ready?'Add files first. ':''}Claude compares this meeting's files with ${prev?'the '+fmtDate(prev.date)+' meeting':'nothing earlier yet, so the first table is a baseline'} and the open action items.</p>`}
- <div id="sumout">${sum}</div></div></div>`}
+ <div id="sumout">${sum}</div></div>${meetingActions(m)}</div>`}
 
 function proposalsBlock(pr){
- const row=(key,i,text,sub,owner,added,closeLabel)=>`<tr data-prop="${key}${i}"><td><b>${esc(text)}</b>${sub?'<br><span class="muted">'+sub+'</span>':''}</td>
-  <td><div class="row" role="radiogroup" aria-label="Keep or close" style="gap:8px">${[['Active','Keep'],['Done','Closed (done)'],['Closed','Closed (no action)']].map(([v,l])=>`<label class="chk" style="border:0;padding:0;white-space:nowrap"><input type="radio" name="pk-${key}${i}" value="${v}" ${v===closeLabel?'checked':''}>${l}</label>`).join('')}</div></td>
-  <td><input data-pf="owner" value="${esc(owner||'')}" aria-label="Owner" placeholder="Owner" style="min-width:110px"></td>
-  <td><input data-pf="added" type="date" value="${esc(added||today())}" aria-label="Date added"></td></tr>`;
- const ups=(pr.actionUpdates||[]).map((u,i)=>{const a=S.actions.find(x=>x.id===u.id);if(!a)return'';return row('u',i,a.text,`Suggested: ${esc(STATUS_LABEL[u.status]||u.status)}${u.note?' · '+esc(u.note):''}`,a.owner,a.dateAdded,u.status)}).join('');
- const nws=(pr.newActions||[]).map((n,i)=>row('n',i,n.text,n.note?esc(n.note):'',n.owner,today(),'Active')).join('');
- if(!ups&&!nws)return'';
- const head='<thead><tr><th>Item</th><th>Keep or close</th><th>Owner</th><th>Date added</th></tr></thead>';
- return`<div class="sec panel" style="background:var(--soft)"><h3>Action items from this meeting</h3><p class="muted" style="margin:4px 0 8px">For each item choose Keep, Closed (done) or Closed (no action), set the owner and the date added, then save.</p>
- ${ups?`<h4 style="margin:14px 0 4px">Already on the list</h4><div class="scroll"><table class="stack">${head}<tbody>${ups}</tbody></table></div>`:''}
- ${nws?`<h4 style="margin:14px 0 4px">New items</h4><div class="scroll"><table class="stack">${head}<tbody>${nws}</tbody></table></div>`:''}
- <div class="row" style="margin-top:12px"><button class="pri" id="applyp">Save action items</button><button class="ghost" id="skipp">Dismiss all</button></div></div>`}
+ const nws=(pr.newActions||[]).map((n,i)=>`<tr data-prop="n${i}"><td><b>${esc(n.text)}</b>${n.note?'<br><span class="muted">'+esc(n.note)+'</span>':''}</td>
+  <td><div class="vradio" role="radiogroup" aria-label="Status">${STATUSES.map(v=>`<label><input type="radio" name="pk-n${i}" value="${v}" ${v==='Active'?'checked':''}>${STATUS_LABEL[v]}</label>`).join('')}</div></td>
+  <td><input data-pf="owner" value="${esc(n.owner||'')}" aria-label="Owner" placeholder="Owner" style="min-width:110px"></td>
+  <td><input data-pf="added" type="date" value="${esc(today())}" aria-label="Date added"></td></tr>`).join('');
+ if(!nws)return'';
+ return`<div class="sec panel" style="background:var(--soft)"><h3>Suggested new action items</h3><p class="muted" style="margin:4px 0 8px">Set each item's status, owner and date added, then save. Open items carry forward to later meetings until closed.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Status</th><th>Owner</th><th>Date added</th></tr></thead><tbody>${nws}</tbody></table></div>
+ <div class="row" style="margin-top:10px"><button class="sm pri" id="applyp">Save action items</button><button class="sm ghost" id="skipp">Dismiss all</button></div></div>`}
+function meetingActions(m){
+ const hints={};(m.summary?.proposals?.actionUpdates||[]).forEach(u=>hints[u.id]=u);
+ const md=m.date||'';const closedDate=a=>S.meetings.find(x=>x.id===a.closedMeetingId)?.date||a.dateUpdated||'';
+ const rows=S.actions.filter(a=>firstDate(a)<=md&&(a.status==='Active'||closedDate(a)>=md)).sort((a,b)=>firstDate(a).localeCompare(firstDate(b)));
+ return`<div class="sec"><div class="row" style="justify-content:space-between"><h3>Action items</h3><span class="muted">Open items carry forward until closed</span></div>
+ ${rows.length?`<div class="scroll"><table class="stack" style="margin-top:6px"><thead><tr><th>Action</th><th>First raised</th><th>Owner</th><th>Status</th><th>Date added</th></tr></thead><tbody>${rows.map(a=>{const h=hints[a.id];const hint=h&&a.status==='Active'&&h.status!=='Active'?`<br><span class="err">Suggested: ${esc(STATUS_LABEL[h.status]||h.status)}${h.note?' · '+esc(h.note):''}</span>`:'';
+  return`<tr data-maid="${esc(a.id)}"><td><b>${esc(a.text)}</b>${a.meetingId!==m.id&&firstDate(a)<(m.date||'')?' <span class="tag">Carried forward</span>':''}${hint}</td><td>${firstLabel(a)}</td><td><input data-k="owner" value="${esc(a.owner||'')}" aria-label="Owner" placeholder="Owner" style="min-width:100px"></td><td>${statusSeg(a)}</td><td><input type="date" data-k="dateAdded" value="${esc(a.dateAdded||'')}" aria-label="Date added"></td></tr>`}).join('')}</tbody></table></div>`:'<p class="muted" style="margin:6px 0">No action items for this meeting.</p>'}
+ <form id="addma" class="row" style="margin-top:8px"><input id="ma-text" placeholder="Add an action item from this meeting" aria-label="New action item" style="flex:3 1 220px"><input id="ma-owner" placeholder="Owner" aria-label="Owner" style="flex:1 1 120px"><button class="sm">Add</button></form></div>`}
 
 function bindMeeting(m){
  const pid=S.pid;
@@ -319,6 +328,12 @@ function bindMeeting(m){
  $('#gensum').onclick=()=>draftSummary(m);
  const cs=$('#copysum');if(cs)cs.onclick=()=>copySummary(m);
  const ap=$('#applyp');if(ap)ap.onclick=()=>applyProposals(m);
+ document.querySelectorAll('tr[data-maid]').forEach(tr=>{const id=tr.dataset.maid;const a=()=>S.actions.find(x=>x.id===id);const path=P.actions(pid)+'/'+id;
+  tr.querySelectorAll('[data-k]').forEach(el=>el.onchange=async()=>{const k=el.dataset.k;if(a()[k]===el.value)return;await patch(path,{[k]:el.value,dateUpdated:today()}).catch(err=>toast('Could not save: '+(err.code||err.message)))});
+  tr.querySelectorAll('[data-st]').forEach(b=>b.onclick=async()=>{const st=b.dataset.st;if(a().status===st)return;const d=today();
+   await patch(path,{status:st,dateUpdated:d,closedMeetingId:st==='Active'?'':m.id,notes:((a().notes?a().notes+'\n':'')+d+': '+STATUS_LABEL[st]+' at '+m.date+' meeting').slice(0,4000)}).catch(err=>toast('Could not save: '+(err.code||err.message)))})});
+ $('#addma').onsubmit=async e=>{e.preventDefault();const t=$('#ma-text').value.trim();if(!t)return;const o=$('#ma-owner').value.trim();$('#ma-text').value='';$('#ma-owner').value='';const d=today();
+  await put(P.actions(pid)+'/'+uid(),{text:t,owner:o,status:'Active',dateAdded:m.date||d,dateUpdated:d,notes:'',meetingId:m.id}).catch(err=>toast('Could not save: '+(err.code||err.message)))};
  const sk=$('#skipp');if(sk)sk.onclick=()=>patch(P.meetings(pid)+'/'+m.id,{summary:{proposals:{applied:true}}})}
 
 function meetingDialog(m){
@@ -501,11 +516,8 @@ ${prev?`\nPREVIOUS MEETING'S FILES:\n${JSON.stringify(before)}\n\nPREVIOUS MEETI
 async function applyProposals(m){const pr=m.summary.proposals;const pid=S.pid;const d=today();
  const read=key=>{const tr=document.querySelector(`[data-prop="${key}"]`);if(!tr)return null;const st=tr.querySelector('input[type=radio]:checked')?.value||'Active';return{st,keep:st==='Active',owner:tr.querySelector('[data-pf=owner]').value.trim(),added:tr.querySelector('[data-pf=added]').value||d}};
  try{
- for(const [i,u] of (pr.actionUpdates||[]).entries()){const v=read('u'+i);const a=S.actions.find(x=>x.id===u.id);if(!v||!a)continue;
-  const status=v.st;
-  await patch(P.actions(pid)+'/'+a.id,{status,owner:v.owner,dateAdded:v.added,dateUpdated:d,notes:((a.notes?a.notes+'\n':'')+d+': '+STATUS_LABEL[status]+(u.note?' · '+u.note:'')).slice(0,4000)})}
  for(const [i,n] of (pr.newActions||[]).entries()){const v=read('n'+i);if(!v)continue;
-  await put(P.actions(pid)+'/'+uid(),{text:n.text,owner:v.owner,status:v.st,dateAdded:v.added,dateUpdated:d,notes:n.note?d+': '+n.note:'',meetingId:m.id})}
+  await put(P.actions(pid)+'/'+uid(),{text:n.text,owner:v.owner,status:v.st,dateAdded:v.added,dateUpdated:d,notes:n.note?d+': '+n.note:'',meetingId:m.id,closedMeetingId:v.st==='Active'?'':m.id})}
  await patch(P.meetings(pid)+'/'+m.id,{summary:{proposals:{applied:true}}});toast('Action items saved')}catch(e){toast('Could not save: '+(e.code||e.message))}}
 
 async function copySummary(m){const s=m.summary;const prev=prevMeeting(m);
@@ -519,11 +531,11 @@ function renderActions(app,p){
  const cnt=s=>S.actions.filter(a=>match(a,s)).length;
  const mt=id=>{const m=S.meetings.find(x=>x.id===id);return m?fmtDate(m.date):''};
  app.innerHTML=`<h1>Action items</h1><p class="lede">${esc(p.name)} · ${cnt('Active')} open, ${cnt('Done')} closed (done), ${cnt('Closed')} closed (no action).</p>
- <div class="tabs" role="tablist">${['Active','Done','Closed','AllClosed','All'].map(s=>`<button role="tab" data-f="${s}" class="${f===s?'on':''}" aria-selected="${f===s}">${{Active:'Open (kept)',Done:'Closed (done)',Closed:'Closed (no action)',AllClosed:'All closed'}[s]||s} · ${cnt(s)}</button>`).join('')}</div>
+ <div class="tabs" role="tablist">${['Active','Done','Closed','AllClosed','All'].map(s=>`<button role="tab" data-f="${s}" class="${f===s?'on':''}" aria-selected="${f===s}">${{Active:'Open',Done:'Closed (done)',Closed:'Closed (no action)',AllClosed:'All closed'}[s]||s} · ${cnt(s)}</button>`).join('')}</div>
  <form id="newa" class="row" style="margin-bottom:16px"><input id="na-text" placeholder="New action item" aria-label="New action item" style="flex:3 1 260px"><input id="na-owner" placeholder="Owner" aria-label="Owner" style="flex:1 1 140px"><input id="na-date" type="date" aria-label="Date added" style="flex:0 1 170px"><button class="pri">Add</button></form>
- ${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Action</th><th>Owner</th><th>Status</th><th>Date added</th><th>Updated</th><th>Notes</th></tr></thead><tbody>${list.map(a=>`<tr data-aid="${esc(a.id)}"><td><b>${esc(a.text)}</b>${a.meetingId?`<br><small class="muted">From ${mt(a.meetingId)} meeting</small>`:''}</td>
+ ${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Action</th><th>First raised</th><th>Owner</th><th>Status</th><th>Date added</th><th>Updated</th><th>Notes</th></tr></thead><tbody>${list.map(a=>`<tr data-aid="${esc(a.id)}"><td><b>${esc(a.text)}</b></td><td>${firstLabel(a)}</td>
  <td><input value="${esc(a.owner||'')}" data-k="owner" aria-label="Owner" style="min-width:110px"></td>
- <td><div class="seg" role="group" aria-label="Status">${STATUSES.map(st=>`<button class="${a.status===st?'pri':''}" data-st="${st}" aria-pressed="${a.status===st}">${STATUS_LABEL[st]}</button>`).join('')}</div></td>
+ <td>${statusSeg(a)}</td>
  <td><input type="date" data-k="dateAdded" value="${esc(a.dateAdded||'')}" aria-label="Date added"></td><td>${fmtDate(a.dateUpdated)}</td><td><small style="white-space:pre-wrap">${esc(a.notes||'')}</small><br><button class="sm ghost" data-note>Add note</button><button class="sm ghost" data-dela>Delete</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="panel empty">${S.actions.length?'Nothing in this list.':'No action items yet. Add one above, or build a meeting table and keep its suggestions.'}</div>`}`;
  app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.actFilter=b.dataset.f;render()});
  $('#newa').onsubmit=async e=>{e.preventDefault();const t=$('#na-text').value.trim();if(!t)return;const d=today();const o=$('#na-owner').value.trim();const da=$('#na-date').value||d;$('#na-text').value='';$('#na-owner').value='';$('#na-date').value='';
