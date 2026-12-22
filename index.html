@@ -137,7 +137,7 @@ const KINDS=['change','risk','opportunity','decision','update'];
 const KIND_LABEL={change:'Change',risk:'Risk',opportunity:'Opportunity',decision:'Decision',update:'Update'};
 
 /* ---------- state ---------- */
-const S={projects:[],projLoaded:false,pid:null,view:'meetings',mid:null,meetings:[],docs:[],actions:[],subs:[],jobs:{},actFilter:'Active',dash:'all',stats:{},statsAt:0,dbOk:true,editingNarr:false};
+const S={projects:[],projLoaded:false,pid:null,view:'meetings',mid:null,meetings:[],docs:[],actions:[],subs:[],jobs:{},actFilter:'Active',propEdits:{},dash:'all',stats:{},statsAt:0,dbOk:true,editingNarr:false};
 let db=null,sample=null,assets=null,limits=null;
 
 /* ---------- library loading (lazy) ---------- */
@@ -182,6 +182,9 @@ const fromLabel=a=>{const o=originMeeting(a);return o?'From '+esc(meetingLabel(o
 const closedDate=a=>S.meetings.find(x=>x.id===a.closedMeetingId)?.date||(a.status!=='Active'?a.dateUpdated||'':'');
 const lastSeen=a=>{const st=firstDate(a),end=a.status==='Active'?'9999':closedDate(a);const ms=ascMeetings().filter(x=>(x.date||'')>st&&(x.date||'')<=end);return ms.length?ms[ms.length-1].date:''};
 const statusChecks=(a,name)=>`<div class="vchk" role="group" aria-label="Status">${STATUSES.map(st=>`<label><input type="checkbox" data-st="${st}" ${name?`name="${name}"`:''} ${a.status===st?'checked':''}>${STATUS_LABEL[st]}</label>`).join('')}</div>`;
+async function saveField(path,id,k,v){const i=S.actions.findIndex(x=>x.id===id);if(i<0||S.actions[i][k]===v)return;
+ S.actions[i]={...S.actions[i],[k]:v};
+ try{await patch(path,{[k]:v})}catch(err){toast('Could not save: '+(err.code||err.message))}}
 function bindChecks(root,onPick){root.querySelectorAll('.vchk').forEach(g=>g.querySelectorAll('input[data-st]').forEach(el=>el.onchange=()=>{if(!el.checked){el.checked=true;return}g.querySelectorAll('input[data-st]').forEach(o=>{if(o!==el)o.checked=false});onPick&&onPick(el,el.dataset.st)}))}
 const sortedMeetings=()=>[...S.meetings].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
 const prevMeeting=m=>sortedMeetings().find(x=>(x.date||'')<(m.date||'')&&x.id!==m.id);
@@ -305,9 +308,9 @@ function meetingPane(m){
  <div id="sumout">${sum}</div></div>${meetingActions(m)}</div>`}
 
 function proposalsBlock(pr,m){
- const nws=(pr.newActions||[]).map((n,i)=>`<tr data-prop="n${i}"><td><b>${esc(n.text)}</b><br><span class="muted">From ${esc(meetingLabel(m))}</span></td>
-  <td><input data-pf="owner" value="${esc(n.owner||'')}" aria-label="Owner" placeholder="Owner" style="min-width:100px"></td>
-  <td>${statusChecks({status:'Active'})}</td><td><span class="muted">—</span></td></tr>`).join('');
+ const nws=(pr.newActions||[]).map((n,i)=>{const e=S.propEdits[m.id+':n'+i]||{};return`<tr data-prop="n${i}"><td><b>${esc(n.text)}</b><br><span class="muted">From ${esc(meetingLabel(m))}</span></td>
+  <td><input data-pf="owner" value="${esc(e.owner??n.owner??'')}" aria-label="Owner" placeholder="Owner" style="min-width:100px"></td>
+  <td>${statusChecks({status:e.st||'Active'})}</td><td><span class="muted">—</span></td></tr>`}).join('');
  if(!nws)return'';
  return`<div class="sec panel" style="background:var(--soft)"><h3>Suggested new action items</h3><p class="muted" style="margin:4px 0 8px">Tick a status and set the owner for each, then save. Open items carry forward to later meetings until closed.</p>
  <div class="scroll"><table class="stack atbl"><colgroup><col style="width:46%"><col style="width:20%"><col style="width:20%"><col style="width:14%"></colgroup><thead><tr><th>Action</th><th>Owner</th><th>Status</th><th>Date updated</th></tr></thead><tbody>${nws}</tbody></table></div>
@@ -332,9 +335,12 @@ function bindMeeting(m){
  drop.ondrop=e=>{e.preventDefault();filesDialog(m);addFiles([...e.dataTransfer.files],m)};
  $('#gensum').onclick=()=>draftSummary(m);
  const cs=$('#copysum');if(cs)cs.onclick=()=>copySummary(m);
- const ap=$('#applyp');if(ap){ap.onclick=()=>applyProposals(m);bindChecks(document.querySelector('#sumout'))}
+ const ap=$('#applyp');if(ap){ap.onclick=()=>applyProposals(m);
+  document.querySelectorAll('#sumout tr[data-prop]').forEach(tr=>{const key=m.id+':'+tr.dataset.prop;const ed=()=>S.propEdits[key]||(S.propEdits[key]={});
+   tr.querySelector('[data-pf=owner]').oninput=e=>{ed().owner=e.target.value};
+   bindChecks(tr,(el,st)=>{ed().st=st})})}
  document.querySelectorAll('tr[data-maid]').forEach(tr=>{const id=tr.dataset.maid;const a=()=>S.actions.find(x=>x.id===id);const path=P.actions(pid)+'/'+id;
-  tr.querySelectorAll('[data-k]').forEach(el=>el.onchange=async()=>{const k=el.dataset.k;if(a()[k]===el.value)return;await patch(path,{[k]:el.value,dateUpdated:today()}).catch(err=>toast('Could not save: '+(err.code||err.message)))});
+  tr.querySelectorAll('[data-k]').forEach(el=>{el.onkeydown=e=>{if(e.key==='Enter')el.blur()};el.onchange=()=>saveField(path,id,el.dataset.k,el.value)});
   bindChecks(tr,async(el,st)=>{if(a().status===st)return;const d=today();
    await patch(path,{status:st,dateUpdated:d,closedMeetingId:st==='Active'?'':m.id,notes:((a().notes?a().notes+'\n':'')+d+': '+STATUS_LABEL[st]+' at '+m.date+' meeting').slice(0,4000)}).catch(err=>toast('Could not save: '+(err.code||err.message)))})});
  $('#addma').onsubmit=async e=>{e.preventDefault();const t=$('#ma-text').value.trim();if(!t)return;const o=$('#ma-owner').value.trim();$('#ma-text').value='';$('#ma-owner').value='';const d=today();
@@ -546,7 +552,7 @@ function renderActions(app,p){
  $('#newa').onsubmit=async e=>{e.preventDefault();const t=$('#na-text').value.trim();if(!t)return;const d=today();const o=$('#na-owner').value.trim();const mid=$('#na-m').value;const mm=S.meetings.find(x=>x.id===mid);$('#na-text').value='';$('#na-owner').value='';
   await put(P.actions(S.pid)+'/'+uid(),{text:t,owner:o,status:'Active',dateAdded:mm?.date||d,dateUpdated:d,notes:'',meetingId:mid}).catch(err=>toast('Could not save: '+(err.code||err.message)))};
  app.querySelectorAll('tr[data-aid]').forEach(tr=>{const id=tr.dataset.aid;const a=()=>S.actions.find(x=>x.id===id);const path=P.actions(S.pid)+'/'+id;
-  tr.querySelectorAll('[data-k]').forEach(el=>el.onchange=async()=>{const k=el.dataset.k;if(a()[k]===el.value)return;await patch(path,{[k]:el.value,dateUpdated:today()}).catch(err=>toast('Could not save: '+(err.code||err.message)))});
+  tr.querySelectorAll('[data-k]').forEach(el=>{el.onkeydown=e=>{if(e.key==='Enter')el.blur()};el.onchange=()=>saveField(path,id,el.dataset.k,el.value)});
   bindChecks(tr,async(el,st)=>{if(a().status===st)return;await patch(path,{status:st,dateUpdated:today()}).catch(err=>toast('Could not save: '+(err.code||err.message)))});
   tr.querySelector('[data-note]').onclick=()=>{const d=$('#dlg');d.innerHTML=`<form id="nf" style="display:grid;gap:12px"><h2>Add a note</h2><p class="muted" style="margin:0">${esc(a().text)}</p><textarea id="nf-t" required></textarea><div class="row"><button class="pri">Save note</button><button type="button" class="ghost" id="nf-c">Cancel</button></div></form>`;d.showModal();
    $('#nf-c').onclick=()=>d.close();$('#nf').onsubmit=async e=>{e.preventDefault();const t=$('#nf-t').value.trim();d.close();if(!t)return;const dd=today();await patch(path,{notes:((a().notes?a().notes+'\n':'')+dd+': '+t).slice(0,4000),dateUpdated:dd})}};
