@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OperatorIQ</title>
-<meta name="claude:search" content="OperatorIQ is a meeting tracker for boards and committees. You keep separate projects, upload each meeting's packet (PDF, Excel, Word, PowerPoint or notes), and Claude reads it, then builds a table of what changed since the last meeting: changes, risks, opportunities and decisions. It includes an action item tracker with owners, statuses and dates. It looks like a ruled planning ledger with tables and a summary panel.">
+<meta name="claude:search" content="OperatorIQ is a meeting tracker for boards and committees. You keep separate projects, upload each meeting's packet (PDF, Excel, Word, PowerPoint or notes), and Claude reads it, then builds a table of what changed since the last meeting: changes, risks, opportunities and decisions. It includes an action item tracker with owners, statuses and dates. A dashboard lists projects on the left and summary tiles for meetings, files and open or closed action items on the right, in a compact ruled-ledger style.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -14,67 +14,78 @@
 --soft:light-dark(#f4f2ee,#2a2622);--ok:light-dark(#2d6a3e,#7cc28e);--warn:light-dark(#9a6a00,#e2b553)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
 pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
 h1,h2,h3{font-weight:700;line-height:1.1;margin:0}
-h1{font-size:clamp(30px,4vw,44px)}h2{font-size:24px}h3{font-size:18px}
+h1{font-size:clamp(22px,2.6vw,28px)}h2{font-size:18px}h3{font-size:15px}
 a{color:inherit}
-button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
-button{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--panel);border-radius:4px;cursor:pointer;font-weight:600}
+button,select,input,textarea{font:inherit;font-size:14px;color:inherit}
+button{min-height:34px;padding:0 12px;border:1.5px solid var(--ink);background:var(--panel);border-radius:4px;cursor:pointer;font-weight:600}
 button.pri{background:var(--brick);border-color:var(--brick);color:#fff}
 button.ghost{border-color:transparent;background:transparent}
-button.sm{min-height:34px;padding:0 10px;font-size:14px}
+button.sm{min-height:28px;padding:0 8px;font-size:13px}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid var(--brick);outline-offset:2px}
-input,select,textarea{min-height:44px;padding:8px 10px;border:1.5px solid var(--rule);background:var(--panel);border-radius:4px;width:100%}
-textarea{min-height:120px;resize:vertical}
-label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:500}
+input,select,textarea{min-height:32px;padding:4px 8px;border:1.5px solid var(--rule);background:var(--panel);border-radius:4px;width:100%}
+textarea{min-height:90px;resize:vertical}
+label{display:grid;gap:3px;font-size:13px;color:var(--mute);font-weight:500}
 header{background:var(--ink);color:var(--bg)}
-header .in{max-width:1240px;margin:auto;padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-header .logo{font-weight:700;font-size:22px;text-decoration:none;color:var(--bg)}
+header .in{max-width:1400px;margin:auto;padding:8px 18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header .logo{font-weight:700;font-size:18px;text-decoration:none;color:var(--bg)}
 header .logo b{color:var(--brick)}
 header nav{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
-header nav a{color:var(--bg);text-decoration:none;padding:8px 12px;border-radius:4px;font-weight:600}
+header nav a{color:var(--bg);text-decoration:none;padding:5px 10px;border-radius:4px;font-weight:600}
 header nav a.on{background:var(--brick);color:#fff}
-main{max-width:1240px;margin:auto;padding:28px 20px 80px}
-.lede{color:var(--mute);max-width:70ch;margin:8px 0 0}
-.panel{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:20px}
-.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.grid2{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:24px;margin-top:24px}
+main{max-width:1400px;margin:auto;padding:16px 18px 60px}
+.lede{color:var(--mute);max-width:80ch;margin:4px 0 0}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid2{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:18px;margin-top:14px}
 @media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
 table{border-collapse:collapse;width:100%}
-th{font-size:13px;text-align:left;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink);padding:8px 10px}
-td{border-bottom:1px solid var(--rule);padding:10px;vertical-align:top}
+th{font-size:12px;text-align:left;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink);padding:5px 8px}
+td{border-bottom:1px solid var(--rule);padding:6px 8px;vertical-align:top}
 tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
-.big{font-size:20px;font-weight:700}
-.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:3px;background:var(--soft);white-space:nowrap}
+.big{font-size:15px;font-weight:700}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:3px;background:var(--soft);white-space:nowrap}
 .k-risk{background:var(--brick);color:#fff}.k-opportunity{background:var(--ok);color:#fff}
 .k-change{background:var(--ink);color:var(--bg)}.k-decision{background:var(--warn);color:#fff}
 .s-Active{color:var(--brick)}.s-Done{color:var(--ok)}.s-Closed{color:var(--mute)}
 .mlist{display:grid;gap:0;border-top:2px solid var(--ink)}
-.mlist button{all:unset;cursor:pointer;display:grid;padding:12px 10px;border-bottom:1px solid var(--rule)}
+.mlist button{all:unset;cursor:pointer;display:grid;padding:7px 8px;border-bottom:1px solid var(--rule)}
 .mlist button:focus-visible{outline:3px solid var(--brick)}
 .mlist button.on{background:var(--panel);box-shadow:inset 4px 0 0 var(--brick)}
 .mlist small{color:var(--mute)}
-.drop{border:2px dashed var(--rule);border-radius:6px;padding:22px;text-align:center;color:var(--mute)}
+.drop{border:2px dashed var(--rule);border-radius:6px;padding:12px;text-align:center;color:var(--mute)}
 .drop.over{border-color:var(--brick);background:var(--soft)}
 .files td small{color:var(--mute)}
 .bar{height:6px;background:var(--soft);border-radius:3px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--brick)}
-.narr{font-size:18px;line-height:1.6;white-space:pre-wrap;max-width:75ch}
+.dash{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:18px;margin-top:12px}
+@media(max-width:760px){.dash{grid-template-columns:minmax(0,1fr)}}
+.plist{border-top:2px solid var(--ink);margin-top:8px}
+.plist a{display:block;padding:7px 8px;border-bottom:1px solid var(--rule);text-decoration:none}
+.plist a:hover{background:var(--panel)}.plist small{display:block;color:var(--mute);font-size:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:4px}
+.tile{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:10px 12px}
+.tile span{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.tile b{display:block;font-size:30px;line-height:1.15}.tile small{color:var(--mute);font-size:12px}
+.tile.hot{border-color:var(--brick);box-shadow:inset 4px 0 0 var(--brick)}
+.pills{display:flex;gap:4px;flex-wrap:wrap;border-bottom:2px solid var(--ink);margin:6px 0 12px}
+.pills button{border:0;border-radius:4px 4px 0 0;background:transparent;min-height:30px}.pills button.on{background:var(--ink);color:var(--bg)}
 .muted{color:var(--mute)}.err{color:var(--brick)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0;border-top:2px solid var(--ink);margin-top:20px}
-.stats div{padding:12px 10px;border-bottom:1px solid var(--rule)}
-.stats b{display:block;font-size:32px;line-height:1.1}
-.tabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);margin:20px 0 16px;flex-wrap:wrap}
+.stats div{padding:8px;border-bottom:1px solid var(--rule)}
+.stats b{display:block;font-size:24px;line-height:1.1}
+.tabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);margin:12px 0 12px;flex-wrap:wrap}
 .tabs button{border:0;border-radius:4px 4px 0 0;background:transparent}
 .tabs button.on{background:var(--ink);color:var(--bg)}
-dialog{border:1px solid var(--rule);border-radius:8px;background:var(--panel);color:var(--ink);max-width:min(720px,94vw);width:100%;padding:22px}
+dialog{border:1px solid var(--rule);border-radius:8px;background:var(--panel);color:var(--ink);max-width:min(720px,94vw);width:100%;padding:16px}
 dialog::backdrop{background:#0007}
 .prose{white-space:pre-wrap;font-size:14px;max-height:60vh;overflow:auto;background:var(--soft);padding:12px;border-radius:4px}
-.sec{margin-top:28px}
-.empty{padding:28px;text-align:center;color:var(--mute)}
-.chk{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--rule);color:var(--ink);font-size:15px}
-.chk input{width:22px;min-height:22px;height:22px;flex:none;margin-top:2px}
+.sec{margin-top:18px}
+.empty{padding:18px;text-align:center;color:var(--mute)}
+.chk{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--rule);color:var(--ink);font-size:14px}
+.chk input{width:16px;min-height:16px;height:16px;flex:none;margin-top:2px}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;display:none;z-index:9;max-width:90vw}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
 </style>
@@ -101,7 +112,7 @@ const KINDS=['change','risk','opportunity','decision','update'];
 const KIND_LABEL={change:'Change',risk:'Risk',opportunity:'Opportunity',decision:'Decision',update:'Update'};
 
 /* ---------- state ---------- */
-const S={projects:[],projLoaded:false,pid:null,view:'meetings',mid:null,meetings:[],docs:[],actions:[],subs:[],jobs:{},actFilter:'Active',dbOk:true,editingNarr:false};
+const S={projects:[],projLoaded:false,pid:null,view:'meetings',mid:null,meetings:[],docs:[],actions:[],subs:[],jobs:{},actFilter:'Active',dash:'all',stats:{},statsAt:0,dbOk:true,editingNarr:false};
 let db=null,sample=null,assets=null,limits=null;
 
 /* ---------- library loading (lazy) ---------- */
@@ -125,7 +136,7 @@ async function patch(path,data){return db.doc(path).update(clean(data))}
 /* ---------- routing ---------- */
 function route(){const h=location.hash.slice(1);const m=h.match(/^p-([a-z0-9]+)(?:-(actions|settings))?$/);
  const pid=m?m[1]:null,view=m?(m[2]||'meetings'):'home';
- if(pid!==S.pid){openProject(pid)}S.view=view;render()}
+ if(pid!==S.pid){openProject(pid)}S.view=view;if(!pid)loadStats();render()}
 addEventListener('hashchange',route);
 
 function openProject(pid){S.subs.forEach(u=>u());S.subs=[];S.pid=pid;S.meetings=[];S.docs=[];S.actions=[];S.mid=null;S.loadedP={};
@@ -146,7 +157,7 @@ function render(){
  const a=document.activeElement;if(a&&a.closest('#app')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&!a.dataset.free){dirty=true;return}
  dirty=false;
  const p=proj();
- $('#nav').innerHTML=p?`<a href="#">All projects</a><a href="#p-${p.id}" class="${S.view==='meetings'?'on':''}">Meetings</a><a href="#p-${p.id}-actions" class="${S.view==='actions'?'on':''}">Action items</a><a href="#p-${p.id}-settings" class="${S.view==='settings'?'on':''}">Settings</a>`:'';
+ $('#nav').innerHTML=!S.pid?'<a href="#" class="on">Dashboard</a>':p?`<a href="#">Dashboard</a><a href="#p-${p.id}" class="${S.view==='meetings'?'on':''}">Meetings</a><a href="#p-${p.id}-actions" class="${S.view==='actions'?'on':''}">Action items</a><a href="#p-${p.id}-settings" class="${S.view==='settings'?'on':''}">Settings</a>`:'';
  const app=$('#app');
  if(!db){app.innerHTML=S.dbOk?'<p class="muted">Connecting to storage…</p>':'<div class="panel"><h2>Storage is not available here</h2><p class="lede">Open OperatorIQ from its page on claude.ai while signed in to save and see projects.</p></div>';return}
  if(S.pid&&!p){app.innerHTML=S.projLoaded?'<div class="panel"><h2>Project not found</h2><p><a href="#">Back to all projects</a></p></div>':'<p class="muted">Loading…</p>';return}
@@ -156,18 +167,39 @@ function render(){
  renderMeetings(app,p)}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty)render()},0));
 
-function renderHome(app){
- const rows=S.projects.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).map(p=>`<tr class="click" data-go="p-${esc(p.id)}"><td><span class="big">${esc(p.name)}</span><br><small class="muted">${esc(p.kind||'')}</small></td><td>${esc(p.cadence||'')}</td><td>${esc(p.fiscal||'')}</td><td>${fmtDate(p.createdAt)}</td></tr>`).join('');
- app.innerHTML=`<h1>Your projects</h1><p class="lede">Each project is one board, committee or business. Its files, summaries and action items stay inside it and are never mixed with another project.</p>
- <div class="grid2"><div class="panel"><h3>New project</h3><form id="newp" style="display:grid;gap:12px;margin-top:12px">
+async function loadStats(force){if(!db||!S.projLoaded)return;if(!force&&Date.now()-S.statsAt<15000&&S.projects.every(p=>S.stats[p.id]))return;S.statsAt=Date.now();
+ await Promise.all(S.projects.map(async p=>{try{const [m,d,a]=await Promise.all([db.collection(P.meetings(p.id)).get(),db.collection(P.docs(p.id)).get(),db.collection(P.actions(p.id)).get()]);
+  S.stats[p.id]={meetings:m.size,files:d.size,actions:a.docs.map(x=>x.data().status)}}catch(e){S.stats[p.id]={err:true}}}));if(!S.pid)render()}
+function projectDialog(){const d=$('#dlg');
+ d.innerHTML=`<form id="newp" style="display:grid;gap:10px"><h2>New project</h2><p class="muted" style="margin:0">Each project is one board, committee or business. Its files and action items are never mixed with another project.</p>
  <label>Name<input id="np-name" required placeholder="Weyyakin Ranch HOA Board"></label>
  <label>Type<select id="np-kind"><option>Board</option><option>Committee</option><option>Business unit</option><option>Other</option></select></label>
  <label>Meets<select id="np-cad"><option>Monthly</option><option>Bi-monthly</option><option>Quarterly</option><option>Weekly</option><option>Annual</option><option>As needed</option></select></label>
  <label>Fiscal year starts<select id="np-fy">${['January','February','March','April','May','June','July','August','September','October','November','December'].map(m=>`<option>${m}</option>`).join('')}</select></label>
- <button class="pri">Create project</button></form></div>
- <div>${S.projects.length?`<table class="stack"><thead><tr><th>Project</th><th>Meets</th><th>Fiscal year starts</th><th>Created</th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="panel empty">${S.projLoaded?'No projects yet. Create your first one to start.':esc(S.loadNote||'Loading…')}</div>`}</div></div>`;
+ <div class="row"><button class="pri">Create project</button><button type="button" class="ghost" id="np-x">Cancel</button></div></form>`;
+ d.showModal();$('#np-x').onclick=()=>d.close();
  $('#newp').onsubmit=async e=>{e.preventDefault();const name=$('#np-name').value.trim();if(!name)return;const id=uid();
-  try{await put(P.proj(id),{name,kind:$('#np-kind').value,cadence:$('#np-cad').value,fiscal:$('#np-fy').value,createdAt:today()});$('#np-name').value='';location.hash='p-'+id}catch(err){toast('Could not save: '+(err.code||err.message))}};
+  try{await put(P.proj(id),{name,kind:$('#np-kind').value,cadence:$('#np-cad').value,fiscal:$('#np-fy').value,createdAt:today()});d.close();location.hash='p-'+id}catch(err){toast('Could not save: '+(err.code||err.message))}}}
+function renderHome(app){
+ const ps=S.projects.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+ if(S.dash!=='all'&&!ps.some(p=>p.id===S.dash))S.dash='all';
+ const sel=S.dash==='all'?ps:ps.filter(p=>p.id===S.dash);
+ const st=sel.map(p=>S.stats[p.id]).filter(x=>x&&!x.err);const ready=st.length===sel.length;
+ const sum=f=>st.reduce((n,x)=>n+f(x),0);
+ const meetings=sum(x=>x.meetings),files=sum(x=>x.files),total=sum(x=>x.actions.length),open=sum(x=>x.actions.filter(s=>s==='Active').length),done=sum(x=>x.actions.filter(s=>s==='Done').length),notdone=sum(x=>x.actions.filter(s=>s==='Closed').length);
+ const v=n=>ready?n:'…';
+ const tiles=[['Total meetings',v(meetings),''],['Total action items',v(total),''],['Total files uploaded',v(files),''],['Open action items',v(open),'',open>0],['Closed action items',v(done+notdone),ready?`${done} done · ${notdone} not done`:'']];
+ const list=ps.map(p=>`<a href="#p-${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc(p.kind||'')} · ${esc((p.cadence||'').toLowerCase())}</small></a>`).join('');
+ const by=S.dash==='all'&&ps.length>1&&ready?`<h3 style="margin-top:18px">By project</h3><div class="scroll"><table class="stack" style="margin-top:6px"><thead><tr><th>Project</th><th>Meetings</th><th>Files</th><th>Action items</th><th>Open</th><th>Closed</th></tr></thead><tbody>${ps.map(p=>{const x=S.stats[p.id];if(!x||x.err)return'';const o=x.actions.filter(s=>s==='Active').length;return`<tr class="click" data-go="p-${esc(p.id)}"><td><b>${esc(p.name)}</b></td><td>${x.meetings}</td><td>${x.files}</td><td>${x.actions.length}</td><td>${o}</td><td>${x.actions.length-o}</td></tr>`}).join('')}</tbody></table></div>`:'';
+ app.innerHTML=`<h1>Dashboard</h1>
+ <div class="dash"><aside><div class="row" style="justify-content:space-between"><h3>Projects</h3><button class="sm pri" id="newpb">New project</button></div>
+  <nav class="plist" aria-label="Projects">${list||`<p class="muted" style="padding:8px">${S.projLoaded?'No projects yet.':esc(S.loadNote||'Loading…')}</p>`}</nav></aside>
+ <section aria-label="Dashboard summary"><div class="row" style="justify-content:space-between"><h3>Dashboard summary</h3><button class="sm ghost" id="refresh">Refresh</button></div>
+  <div class="pills" role="tablist" aria-label="Show">${[['all','All'],...ps.map(p=>[p.id,p.name])].map(([id,n])=>`<button role="tab" aria-selected="${S.dash===id}" class="${S.dash===id?'on':''}" data-dash="${esc(id)}">${esc(n)}</button>`).join('')}</div>
+  ${ps.length?`<div class="tiles">${tiles.map(([l,n,sub,hot])=>`<div class="tile${hot?' hot':''}"><span>${l}</span><b>${n}</b>${sub?`<small>${esc(sub)}</small>`:''}</div>`).join('')}</div>${by}`:`<div class="panel empty">Create a project to start tracking meetings.</div>`}
+ </section></div>`;
+ $('#newpb').onclick=projectDialog;$('#refresh').onclick=()=>loadStats(true);
+ app.querySelectorAll('[data-dash]').forEach(b=>b.onclick=()=>{S.dash=b.dataset.dash;render()});
  app.querySelectorAll('[data-go]').forEach(r=>r.onclick=()=>location.hash=r.dataset.go)}
 
 /* ---------- meetings view ---------- */
@@ -472,7 +504,7 @@ function renderSettings(app,p){
  db=await claude.use('db');
  if(!db){S.dbOk=false;render();return}
  const t=setTimeout(()=>{if(!S.projLoaded){S.loadNote='Still waiting for saved data…';render()}},10000);
- db.collection('projects').onSnapshot(snap=>{S.projects=snap.docs.map(d=>({id:d.id,...d.data()}));if(!snap.metadata.fromCache){S.projLoaded=true;clearTimeout(t);S.loadNote=''}render()},e=>{clearTimeout(t);S.projLoaded=true;S.loadNote='Could not load projects ('+e.code+').';render()});
+ db.collection('projects').onSnapshot(snap=>{S.projects=snap.docs.map(d=>({id:d.id,...d.data()}));if(!snap.metadata.fromCache){S.projLoaded=true;clearTimeout(t);S.loadNote='';if(!S.pid)loadStats()}render()},e=>{clearTimeout(t);S.projLoaded=true;S.loadNote='Could not load projects ('+e.code+').';render()});
  route();
  claude.use('sample').then(async s=>{sample=s;if(s)limits=await s.limits().catch(()=>null)});
  claude.use('assets').then(a=>assets=a);
