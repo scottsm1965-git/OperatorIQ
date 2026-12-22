@@ -97,7 +97,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .atiles .conn i:nth-child(2){left:calc(25% - 2px);right:calc(25% - 2px)}.atiles .conn i:nth-child(3){left:calc(25% - 3px)}.atiles .conn i:nth-child(4){right:calc(25% - 3px)}
 .tile.zero b{color:var(--mute)}
 .seg{display:flex;flex-direction:column;gap:3px;align-items:stretch;min-width:128px}.seg button{white-space:nowrap;min-height:24px;padding:0 8px;font-size:12px;border-width:1px;text-align:left}
-.vradio{display:grid;gap:3px}.vradio label{display:flex;gap:6px;align-items:center;flex-direction:row;color:var(--ink);white-space:nowrap}.vradio input{width:14px;min-height:14px;height:14px}
+.vchk{display:grid;gap:4px;min-width:130px}.vchk label{display:flex;gap:6px;align-items:center;color:var(--ink);white-space:nowrap;font-size:12px;cursor:pointer}.vchk input{width:15px;min-height:15px;height:15px;margin:0;accent-color:var(--brick)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0;border-top:2px solid var(--ink);margin-top:20px}
 .stats div{padding:8px;border-bottom:1px solid var(--rule)}
 .stats b{display:block;font-size:24px;line-height:1.1}
@@ -173,10 +173,16 @@ function openProject(pid){S.subs.forEach(u=>u());S.subs=[];S.pid=pid;S.meetings=
  on('meetings',db.collection(P.meetings(pid)));on('docs',db.collection(P.docs(pid)));on('actions',db.collection(P.actions(pid)))}
 
 const proj=()=>S.projects.find(p=>p.id===S.pid);
-const firstMeeting=a=>S.meetings.find(x=>x.id===a.meetingId);
-const firstDate=a=>firstMeeting(a)?.date||a.dateAdded||'';
-const firstLabel=a=>{const fm=firstMeeting(a);return fm?fmtDate(fm.date)+(fm.title?' · '+esc(fm.title):''):'<span class="muted">Added '+fmtDate(a.dateAdded)+'</span>'};
-const statusSeg=a=>`<div class="seg" role="group" aria-label="Status">${STATUSES.map(st=>`<button class="${a.status===st?'pri':''}" data-st="${st}" aria-pressed="${a.status===st}">${STATUS_LABEL[st]}</button>`).join('')}</div>`;
+const monthYear=d=>{if(!d)return'';const [y,m]=String(d).split('-').map(Number);return new Date(y,(m||1)-1,1).toLocaleDateString(undefined,{month:'long',year:'numeric'})};
+const meetingLabel=m=>monthYear(m.date)+' '+(m.title||'Meeting');
+const ascMeetings=()=>[...S.meetings].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+const originMeeting=a=>S.meetings.find(x=>x.id===a.meetingId)||(a.dateAdded?(S.meetings.find(x=>x.date===a.dateAdded)||ascMeetings().filter(x=>(x.date||'')<=a.dateAdded).pop()):null);
+const firstDate=a=>originMeeting(a)?.date||a.dateAdded||'';
+const fromLabel=a=>{const o=originMeeting(a);return o?'From '+esc(meetingLabel(o)):'Added '+fmtDate(a.dateAdded)};
+const closedDate=a=>S.meetings.find(x=>x.id===a.closedMeetingId)?.date||(a.status!=='Active'?a.dateUpdated||'':'');
+const lastSeen=a=>{const st=firstDate(a),end=a.status==='Active'?'9999':closedDate(a);const ms=ascMeetings().filter(x=>(x.date||'')>st&&(x.date||'')<=end);return ms.length?ms[ms.length-1].date:''};
+const statusChecks=(a,name)=>`<div class="vchk" role="group" aria-label="Status">${STATUSES.map(st=>`<label><input type="checkbox" data-st="${st}" ${name?`name="${name}"`:''} ${a.status===st?'checked':''}>${STATUS_LABEL[st]}</label>`).join('')}</div>`;
+function bindChecks(root,onPick){root.querySelectorAll('.vchk').forEach(g=>g.querySelectorAll('input[data-st]').forEach(el=>el.onchange=()=>{if(!el.checked){el.checked=true;return}g.querySelectorAll('input[data-st]').forEach(o=>{if(o!==el)o.checked=false});onPick&&onPick(el,el.dataset.st)}))}
 const sortedMeetings=()=>[...S.meetings].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
 const prevMeeting=m=>sortedMeetings().find(x=>(x.date||'')<(m.date||'')&&x.id!==m.id);
 
@@ -288,7 +294,7 @@ function meetingPane(m){
  if(s){
   const groups=KINDS.map(k=>{const es=(s.entries||[]).filter(e=>e.kind===k);if(!es.length)return'';
    return`<tr id="g-${k}" style="scroll-margin-top:12px"><td colspan="4" data-l="" style="border-bottom:0;padding-top:14px;padding-inline-start:0"><span class="tag k-${k}">${KIND_LABEL[k]}s</span></td></tr>`+es.map(e=>`<tr><td><b>${esc(e.title)}</b><br><span class="muted">${esc(e.category||'')}</span></td><td>${esc(e.detail)}</td><td>${e.prior||e.current?`${esc(e.prior||'—')} → <b>${esc(e.current||'—')}</b>`:''}</td><td><span class="muted">${esc(e.source||'')}</span></td></tr>`).join('')}).join('');
-  const prop=s.proposals&&!s.proposals.applied?proposalsBlock(s.proposals):'';
+  const prop=s.proposals&&!s.proposals.applied?proposalsBlock(s.proposals,m):'';
   sum=`<p class="muted" style="margin:2px 0 8px">Since ${prev?fmtDate(prev.date):'the start'} · built by Claude on ${fmtDate(s.generatedAt)} from ${s.basis||'this meeting\'s files'}. Check figures against the source before relying on them.</p>
   ${groups?`<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>What happened</th><th>Before → now</th><th>Source</th></tr></thead><tbody>${groups}</tbody></table></div>`:'<p class="muted">No items found.</p>'}${prop}`}
  return`<div class="panel" id="mdrop"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2>${esc(m.title||'Meeting')}</h2><p class="muted" style="margin:2px 0 0">${fmtDate(m.date)}${prev?' · previous meeting '+fmtDate(prev.date):' · first meeting in this project'} · ${docs.length} file${docs.length===1?'':'s'}${busy?' · reading files…':''}</p></div>
@@ -298,22 +304,21 @@ function meetingPane(m){
  ${s?'':`<p class="muted" style="margin:6px 0 0">${!ready?'Add files first. ':''}Claude compares this meeting's files with ${prev?'the '+fmtDate(prev.date)+' meeting':'nothing earlier yet, so the first table is a baseline'} and the open action items.</p>`}
  <div id="sumout">${sum}</div></div>${meetingActions(m)}</div>`}
 
-function proposalsBlock(pr){
- const nws=(pr.newActions||[]).map((n,i)=>`<tr data-prop="n${i}"><td><b>${esc(n.text)}</b>${n.note?'<br><span class="muted">'+esc(n.note)+'</span>':''}</td>
-  <td><div class="vradio" role="radiogroup" aria-label="Status">${STATUSES.map(v=>`<label><input type="radio" name="pk-n${i}" value="${v}" ${v==='Active'?'checked':''}>${STATUS_LABEL[v]}</label>`).join('')}</div></td>
-  <td><input data-pf="owner" value="${esc(n.owner||'')}" aria-label="Owner" placeholder="Owner" style="min-width:110px"></td>
-  <td><input data-pf="added" type="date" value="${esc(today())}" aria-label="Date added"></td></tr>`).join('');
+function proposalsBlock(pr,m){
+ const nws=(pr.newActions||[]).map((n,i)=>`<tr data-prop="n${i}"><td><b>${esc(n.text)}</b><br><span class="muted">From ${esc(meetingLabel(m))}</span></td>
+  <td>${statusChecks({status:'Active'})}</td>
+  <td><input data-pf="owner" value="${esc(n.owner||'')}" aria-label="Owner" placeholder="Owner" style="min-width:110px"></td></tr>`).join('');
  if(!nws)return'';
- return`<div class="sec panel" style="background:var(--soft)"><h3>Suggested new action items</h3><p class="muted" style="margin:4px 0 8px">Set each item's status, owner and date added, then save. Open items carry forward to later meetings until closed.</p>
- <div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Status</th><th>Owner</th><th>Date added</th></tr></thead><tbody>${nws}</tbody></table></div>
+ return`<div class="sec panel" style="background:var(--soft)"><h3>Suggested new action items</h3><p class="muted" style="margin:4px 0 8px">Tick a status and set the owner for each, then save. Open items carry forward to later meetings until closed.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Status</th><th>Owner</th></tr></thead><tbody>${nws}</tbody></table></div>
  <div class="row" style="margin-top:10px"><button class="sm pri" id="applyp">Save action items</button><button class="sm ghost" id="skipp">Dismiss all</button></div></div>`}
 function meetingActions(m){
  const hints={};(m.summary?.proposals?.actionUpdates||[]).forEach(u=>hints[u.id]=u);
- const md=m.date||'';const closedDate=a=>S.meetings.find(x=>x.id===a.closedMeetingId)?.date||a.dateUpdated||'';
+ const md=m.date||'';
  const rows=S.actions.filter(a=>firstDate(a)<=md&&(a.status==='Active'||closedDate(a)>=md)).sort((a,b)=>firstDate(a).localeCompare(firstDate(b)));
  return`<div class="sec"><div class="row" style="justify-content:space-between"><h3>Action items</h3><span class="muted">Open items carry forward until closed</span></div>
- ${rows.length?`<div class="scroll"><table class="stack" style="margin-top:6px"><thead><tr><th>Action</th><th>First raised</th><th>Owner</th><th>Status</th><th>Date added</th></tr></thead><tbody>${rows.map(a=>{const h=hints[a.id];const hint=h&&a.status==='Active'&&h.status!=='Active'?`<br><span class="err">Suggested: ${esc(STATUS_LABEL[h.status]||h.status)}${h.note?' · '+esc(h.note):''}</span>`:'';
-  return`<tr data-maid="${esc(a.id)}"><td><b>${esc(a.text)}</b>${a.meetingId!==m.id&&firstDate(a)<(m.date||'')?' <span class="tag">Carried forward</span>':''}${hint}</td><td>${firstLabel(a)}</td><td><input data-k="owner" value="${esc(a.owner||'')}" aria-label="Owner" placeholder="Owner" style="min-width:100px"></td><td>${statusSeg(a)}</td><td><input type="date" data-k="dateAdded" value="${esc(a.dateAdded||'')}" aria-label="Date added"></td></tr>`}).join('')}</tbody></table></div>`:'<p class="muted" style="margin:6px 0">No action items for this meeting.</p>'}
+ ${rows.length?`<div class="scroll"><table class="stack" style="margin-top:6px"><thead><tr><th>Action</th><th>Owner</th><th>Status</th><th>Date updated</th></tr></thead><tbody>${rows.map(a=>{const h=hints[a.id];const carried=firstDate(a)<md;const ls=lastSeen(a);
+  return`<tr data-maid="${esc(a.id)}"><td><b>${esc(a.text)}</b>${carried?' <span class="tag">Carried forward</span>':''}<br><span class="muted">${fromLabel(a)}</span>${h&&a.status==='Active'&&h.status!=='Active'?`<br><span class="err">Suggested: ${esc(STATUS_LABEL[h.status]||h.status)}</span>`:''}</td><td><input data-k="owner" value="${esc(a.owner||'')}" aria-label="Owner" placeholder="Owner" style="min-width:100px"></td><td>${statusChecks(a)}</td><td>${ls?fmtDate(ls):'<span class="muted">—</span>'}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="muted" style="margin:6px 0">No action items for this meeting.</p>'}
  <form id="addma" class="row" style="margin-top:8px"><input id="ma-text" placeholder="Add an action item from this meeting" aria-label="New action item" style="flex:3 1 220px"><input id="ma-owner" placeholder="Owner" aria-label="Owner" style="flex:1 1 120px"><button class="sm">Add</button></form></div>`}
 
 function bindMeeting(m){
@@ -327,10 +332,10 @@ function bindMeeting(m){
  drop.ondrop=e=>{e.preventDefault();filesDialog(m);addFiles([...e.dataTransfer.files],m)};
  $('#gensum').onclick=()=>draftSummary(m);
  const cs=$('#copysum');if(cs)cs.onclick=()=>copySummary(m);
- const ap=$('#applyp');if(ap)ap.onclick=()=>applyProposals(m);
+ const ap=$('#applyp');if(ap){ap.onclick=()=>applyProposals(m);bindChecks(document.querySelector('#sumout'))}
  document.querySelectorAll('tr[data-maid]').forEach(tr=>{const id=tr.dataset.maid;const a=()=>S.actions.find(x=>x.id===id);const path=P.actions(pid)+'/'+id;
   tr.querySelectorAll('[data-k]').forEach(el=>el.onchange=async()=>{const k=el.dataset.k;if(a()[k]===el.value)return;await patch(path,{[k]:el.value,dateUpdated:today()}).catch(err=>toast('Could not save: '+(err.code||err.message)))});
-  tr.querySelectorAll('[data-st]').forEach(b=>b.onclick=async()=>{const st=b.dataset.st;if(a().status===st)return;const d=today();
+  bindChecks(tr,async(el,st)=>{if(a().status===st)return;const d=today();
    await patch(path,{status:st,dateUpdated:d,closedMeetingId:st==='Active'?'':m.id,notes:((a().notes?a().notes+'\n':'')+d+': '+STATUS_LABEL[st]+' at '+m.date+' meeting').slice(0,4000)}).catch(err=>toast('Could not save: '+(err.code||err.message)))})});
  $('#addma').onsubmit=async e=>{e.preventDefault();const t=$('#ma-text').value.trim();if(!t)return;const o=$('#ma-owner').value.trim();$('#ma-text').value='';$('#ma-owner').value='';const d=today();
   await put(P.actions(pid)+'/'+uid(),{text:t,owner:o,status:'Active',dateAdded:m.date||d,dateUpdated:d,notes:'',meetingId:m.id}).catch(err=>toast('Could not save: '+(err.code||err.message)))};
@@ -340,7 +345,7 @@ function meetingDialog(m){
  const edit=m&&m.id;const d=$('#dlg');
  d.innerHTML=`<form method="dialog" id="mf" style="display:grid;gap:12px"><h2>${edit?'Edit meeting':'Add meeting'}</h2>
  <label>Meeting date<input type="date" id="mf-date" required value="${esc(edit?m.date:today())}"></label>
- <label>Title<input id="mf-title" value="${esc(edit?m.title:'Board meeting')}"></label>
+ <label>Title<input id="mf-title" value="${esc(edit?m.title:'BOD Meeting')}"></label>
  <div class="row"><button class="pri" value="ok">${edit?'Save':'Add meeting'}</button><button value="cancel" class="ghost" formnovalidate>Cancel</button></div></form>`;
  d.showModal();
  $('#mf').onsubmit=async e=>{if(e.submitter?.value==='cancel')return;e.preventDefault();const date=$('#mf-date').value,title=$('#mf-title').value.trim()||'Meeting';d.close();
@@ -514,7 +519,7 @@ ${prev?`\nPREVIOUS MEETING'S FILES:\n${JSON.stringify(before)}\n\nPREVIOUS MEETI
  }catch(e){out.innerHTML=`<p class="err">Could not build the table (${esc(e.code||e.message)}). ${e.code==='rate_limited'?'Your Claude usage limit was reached; try again later.':'Try again.'}</p>`;btn.disabled=false;btn.textContent='Build table'}}
 
 async function applyProposals(m){const pr=m.summary.proposals;const pid=S.pid;const d=today();
- const read=key=>{const tr=document.querySelector(`[data-prop="${key}"]`);if(!tr)return null;const st=tr.querySelector('input[type=radio]:checked')?.value||'Active';return{st,keep:st==='Active',owner:tr.querySelector('[data-pf=owner]').value.trim(),added:tr.querySelector('[data-pf=added]').value||d}};
+ const read=key=>{const tr=document.querySelector(`[data-prop="${key}"]`);if(!tr)return null;const st=tr.querySelector('input[data-st]:checked')?.dataset.st||'Active';return{st,keep:st==='Active',owner:tr.querySelector('[data-pf=owner]').value.trim(),added:m.date||d}};
  try{
  for(const [i,n] of (pr.newActions||[]).entries()){const v=read('n'+i);if(!v)continue;
   await put(P.actions(pid)+'/'+uid(),{text:n.text,owner:v.owner,status:v.st,dateAdded:v.added,dateUpdated:d,notes:n.note?d+': '+n.note:'',meetingId:m.id,closedMeetingId:v.st==='Active'?'':m.id})}
@@ -527,22 +532,22 @@ async function copySummary(m){const s=m.summary;const prev=prevMeeting(m);
 
 /* ---------- action items ---------- */
 function renderActions(app,p){
- const f=S.actFilter;const match=(a,f)=>f==='All'||(f==='AllClosed'?a.status!=='Active':a.status===f);const list=S.actions.filter(a=>match(a,f)).sort((a,b)=>(b.dateUpdated||'').localeCompare(a.dateUpdated||''));
+ const f=S.actFilter;const match=(a,f)=>f==='All'||(f==='AllClosed'?a.status!=='Active':a.status===f);const list=S.actions.filter(a=>match(a,f)).sort((a,b)=>firstDate(b).localeCompare(firstDate(a)));
  const cnt=s=>S.actions.filter(a=>match(a,s)).length;
  const mt=id=>{const m=S.meetings.find(x=>x.id===id);return m?fmtDate(m.date):''};
  app.innerHTML=`<h1>Action items</h1><p class="lede">${esc(p.name)} · ${cnt('Active')} open, ${cnt('Done')} closed (done), ${cnt('Closed')} closed (no action).</p>
  <div class="tabs" role="tablist">${['Active','Done','Closed','AllClosed','All'].map(s=>`<button role="tab" data-f="${s}" class="${f===s?'on':''}" aria-selected="${f===s}">${{Active:'Open',Done:'Closed (done)',Closed:'Closed (no action)',AllClosed:'All closed'}[s]||s} · ${cnt(s)}</button>`).join('')}</div>
- <form id="newa" class="row" style="margin-bottom:16px"><input id="na-text" placeholder="New action item" aria-label="New action item" style="flex:3 1 260px"><input id="na-owner" placeholder="Owner" aria-label="Owner" style="flex:1 1 140px"><input id="na-date" type="date" aria-label="Date added" style="flex:0 1 170px"><button class="pri">Add</button></form>
- ${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Action</th><th>First raised</th><th>Owner</th><th>Status</th><th>Date added</th><th>Updated</th><th>Notes</th></tr></thead><tbody>${list.map(a=>`<tr data-aid="${esc(a.id)}"><td><b>${esc(a.text)}</b></td><td>${firstLabel(a)}</td>
+ <form id="newa" class="row" style="margin-bottom:16px"><input id="na-text" placeholder="New action item" aria-label="New action item" style="flex:3 1 260px"><input id="na-owner" placeholder="Owner" aria-label="Owner" style="flex:1 1 140px"><select id="na-m" aria-label="From meeting" style="flex:0 1 220px">${sortedMeetings().map(x=>`<option value="${esc(x.id)}">From ${esc(meetingLabel(x))}</option>`).join('')}<option value="">No meeting</option></select><button class="pri">Add</button></form>
+ ${list.length?`<div class="scroll"><table class="stack"><thead><tr><th>Action</th><th>Owner</th><th>Status</th><th>Date updated</th><th>Notes</th></tr></thead><tbody>${list.map(a=>{const ls=lastSeen(a);return`<tr data-aid="${esc(a.id)}"><td><b>${esc(a.text)}</b><br><span class="muted">${fromLabel(a)}</span></td>
  <td><input value="${esc(a.owner||'')}" data-k="owner" aria-label="Owner" style="min-width:110px"></td>
- <td>${statusSeg(a)}</td>
- <td><input type="date" data-k="dateAdded" value="${esc(a.dateAdded||'')}" aria-label="Date added"></td><td>${fmtDate(a.dateUpdated)}</td><td><small style="white-space:pre-wrap">${esc(a.notes||'')}</small><br><button class="sm ghost" data-note>Add note</button><button class="sm ghost" data-dela>Delete</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="panel empty">${S.actions.length?'Nothing in this list.':'No action items yet. Add one above, or build a meeting table and keep its suggestions.'}</div>`}`;
+ <td>${statusChecks(a)}</td>
+ <td>${ls?fmtDate(ls):'<span class="muted">—</span>'}</td><td><small style="white-space:pre-wrap">${esc(a.notes||'')}</small><br><button class="sm ghost" data-note>Add note</button><button class="sm ghost" data-dela>Delete</button></td></tr>`}).join('')}</tbody></table></div>`:`<div class="panel empty">${S.actions.length?'Nothing in this list.':'No action items yet. Add one above, or build a meeting table and keep its suggestions.'}</div>`}`;
  app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{S.actFilter=b.dataset.f;render()});
- $('#newa').onsubmit=async e=>{e.preventDefault();const t=$('#na-text').value.trim();if(!t)return;const d=today();const o=$('#na-owner').value.trim();const da=$('#na-date').value||d;$('#na-text').value='';$('#na-owner').value='';$('#na-date').value='';
-  await put(P.actions(S.pid)+'/'+uid(),{text:t,owner:o,status:'Active',dateAdded:da,dateUpdated:d,notes:''}).catch(err=>toast('Could not save: '+(err.code||err.message)))};
+ $('#newa').onsubmit=async e=>{e.preventDefault();const t=$('#na-text').value.trim();if(!t)return;const d=today();const o=$('#na-owner').value.trim();const mid=$('#na-m').value;const mm=S.meetings.find(x=>x.id===mid);$('#na-text').value='';$('#na-owner').value='';
+  await put(P.actions(S.pid)+'/'+uid(),{text:t,owner:o,status:'Active',dateAdded:mm?.date||d,dateUpdated:d,notes:'',meetingId:mid}).catch(err=>toast('Could not save: '+(err.code||err.message)))};
  app.querySelectorAll('tr[data-aid]').forEach(tr=>{const id=tr.dataset.aid;const a=()=>S.actions.find(x=>x.id===id);const path=P.actions(S.pid)+'/'+id;
   tr.querySelectorAll('[data-k]').forEach(el=>el.onchange=async()=>{const k=el.dataset.k;if(a()[k]===el.value)return;await patch(path,{[k]:el.value,dateUpdated:today()}).catch(err=>toast('Could not save: '+(err.code||err.message)))});
-  tr.querySelectorAll('[data-st]').forEach(b=>b.onclick=async()=>{const st=b.dataset.st;if(a().status===st)return;await patch(path,{status:st,dateUpdated:today()}).catch(err=>toast('Could not save: '+(err.code||err.message)))});
+  bindChecks(tr,async(el,st)=>{if(a().status===st)return;await patch(path,{status:st,dateUpdated:today()}).catch(err=>toast('Could not save: '+(err.code||err.message)))});
   tr.querySelector('[data-note]').onclick=()=>{const d=$('#dlg');d.innerHTML=`<form id="nf" style="display:grid;gap:12px"><h2>Add a note</h2><p class="muted" style="margin:0">${esc(a().text)}</p><textarea id="nf-t" required></textarea><div class="row"><button class="pri">Save note</button><button type="button" class="ghost" id="nf-c">Cancel</button></div></form>`;d.showModal();
    $('#nf-c').onclick=()=>d.close();$('#nf').onsubmit=async e=>{e.preventDefault();const t=$('#nf-t').value.trim();d.close();if(!t)return;const dd=today();await patch(path,{notes:((a().notes?a().notes+'\n':'')+dd+': '+t).slice(0,4000),dateUpdated:dd})}};
   tr.querySelector('[data-dela]').onclick=()=>confirmDlg('Delete this action item?',a().text,()=>db.doc(path).delete())})}
