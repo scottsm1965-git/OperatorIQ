@@ -64,8 +64,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 @media(max-width:760px){.dash{grid-template-columns:minmax(0,1fr)}}
 .plist{border-top:2px solid var(--ink);margin-top:8px}
 .plist .pi{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--rule)}
-.plist .pi>button{all:unset;cursor:pointer;flex:1;padding:7px 8px;display:block}
-.plist .pi>button:focus-visible{outline:3px solid var(--brick)}
+.plist .pi>button[data-dash]{all:unset;cursor:pointer;flex:1;padding:7px 8px;display:block}
+.plist .pi>button[data-dash]:focus-visible{outline:3px solid var(--brick)}
 .plist .pi:hover{background:var(--panel)}.plist .pi.on{background:var(--panel);box-shadow:inset 4px 0 0 var(--brick)}
 .plist .pi a{font-size:12px;font-weight:600;padding:4px 8px;text-decoration:none;color:var(--brick)}
 .plist .all b{letter-spacing:.02em}.plist small{display:block;color:var(--mute);font-size:12px}
@@ -92,6 +92,17 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 @media(max-width:760px){.mtop{grid-template-columns:minmax(0,1fr)}}
 .mtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .mtiles .tile b,.atiles .tile b{font-size:22px}
+.dtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:10px;align-items:start;margin-top:8px;max-width:1000px}
+@media(max-width:640px){.dtop{grid-template-columns:repeat(2,minmax(0,1fr))}.dtop .atree{grid-column:1/3}}
+.atree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:8px}
+.atree .t-a{grid-column:1/4}.atree .kids{display:contents}
+.conn3{grid-column:1/4;position:relative;height:24px}.conn3 i{position:absolute;background:var(--ink)}
+.conn3 i:nth-child(1){left:50%;top:0;width:2px;height:12px;margin-left:-1px}
+.conn3 i:nth-child(2){left:calc(100%/6 - 4px/3);right:calc(100%/6 - 4px/3);top:11px;height:2px}
+.conn3 i:nth-child(3){left:calc(100%/6 - 4px/3 - 1px);top:11px;width:2px;height:13px}
+.conn3 i:nth-child(4){left:50%;margin-left:-1px;top:11px;width:2px;height:13px}
+.conn3 i:nth-child(5){right:calc(100%/6 - 4px/3 - 1px);top:11px;width:2px;height:13px}
+.atree .tile b{font-size:22px}.atree .kids .tile span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .atiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}
 .atiles .t-a{grid-area:1/1/2/3}.atiles .conn{grid-area:2/1/3/3}.atiles .t-o{grid-area:3/1}.atiles .t-c{grid-area:3/2}
 .atiles .conn i:nth-child(2){left:calc(25% - 2px);right:calc(25% - 2px)}.atiles .conn i:nth-child(3){left:calc(25% - 3px)}.atiles .conn i:nth-child(4){right:calc(25% - 3px)}
@@ -183,6 +194,7 @@ const fromLabel=a=>{const o=originMeeting(a);return o?'From '+esc(meetingLabel(o
 const closedDate=a=>S.meetings.find(x=>x.id===a.closedMeetingId)?.date||(a.status!=='Active'?a.dateUpdated||'':'');
 const lastSeen=a=>{const st=firstDate(a),end=a.status==='Active'?'9999':closedDate(a);const ms=ascMeetings().filter(x=>(x.date||'')>st&&(x.date||'')<=end);return ms.length?ms[ms.length-1].date:''};
 const statusChecks=(a,name)=>`<div class="vchk" role="group" aria-label="Status">${STATUSES.map(st=>`<label><input type="checkbox" data-st="${st}" ${name?`name="${name}"`:''} ${a.status===st?'checked':''}>${STATUS_LABEL[st]}</label>`).join('')}</div>`;
+const actionTree=(t,o,d,n,attr)=>`<div class="atree"><button class="tile t-a" ${attr('t-a','All')}><span>Total action items</span><b>${t}</b></button><div class="conn3" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="kids"><button class="tile${o>0?' hot':''}" ${attr('t-o','Active')}><span>Open</span><b>${o}</b></button><button class="tile" ${attr('t-d','Done')}><span>Closed (done)</span><b>${d}</b></button><button class="tile" ${attr('t-n','Closed')}><span>Closed (no action)</span><b>${n}</b></button></div></div>`;
 const grouped=(list,cols,rowFn)=>STATUSES.map(st=>{const g=list.filter(a=>a.status===st);if(!g.length)return'';return`<tr class="grp"><td colspan="${cols}" data-l=""><span class="tag s-tag-${st}">${STATUS_LABEL[st]} · ${g.length}</span></td></tr>`+g.map(rowFn).join('')}).join('');
 async function saveField(path,id,k,v){const i=S.actions.findIndex(x=>x.id===id);if(i<0||S.actions[i][k]===v)return;
  S.actions[i]={...S.actions[i],[k]:v};
@@ -232,20 +244,21 @@ function renderHome(app){
  const meetings=sum(x=>x.meetings),files=sum(x=>x.files),total=sum(x=>x.actions.length),open=sum(x=>x.actions.filter(s=>s==='Active').length),done=sum(x=>x.actions.filter(s=>s==='Done').length),notdone=sum(x=>x.actions.filter(s=>s==='Closed').length);
  const v=n=>ready?n:'…';
  const tiles=[['t-m','Total meetings',v(meetings),''],['t-f','Total files uploaded',v(files),''],['t-a','Total action items',v(total),''],['t-o','Open action items',v(open),'',open>0],['t-c','Closed action items',v(done+notdone),ready?`${done} done · ${notdone} no action`:'']];
- const list=`<div class="pi all ${S.dash==='all'?'on':''}"><button data-dash="all" aria-pressed="${S.dash==='all'}"><b>ALL PROJECTS</b><small>${ps.length} project${ps.length===1?'':'s'}</small></button></div>`+ps.map(p=>`<div class="pi ${S.dash===p.id?'on':''}"><button data-dash="${esc(p.id)}" aria-pressed="${S.dash===p.id}"><b>${esc(p.name)}</b><small>${esc(p.kind||'')} · ${esc((p.cadence||'').toLowerCase())}</small></button></div>`).join('');
+ const list=`<div class="pi all ${S.dash==='all'?'on':''}"><button data-dash="all" aria-pressed="${S.dash==='all'}"><b>ALL PROJECTS</b><small>${ps.length} project${ps.length===1?'':'s'}</small></button></div>`+ps.map(p=>`<div class="pi ${S.dash===p.id?'on':''}"><button data-dash="${esc(p.id)}" aria-pressed="${S.dash===p.id}"><b>${esc(p.name)}</b><small>${esc(p.kind||'')} · ${esc((p.cadence||'').toLowerCase())}</small></button><button class="sm" data-open="${esc(p.id)}" aria-label="Open ${esc(p.name)}" style="margin-right:6px">Open</button></div>`).join('');
  const by=S.dash==='all'&&ps.length>1&&ready?`<h3 style="margin-top:18px">By project</h3><div class="scroll"><table class="stack" style="margin-top:6px"><thead><tr><th>Project</th><th>Meetings</th><th>Files</th><th>Action items</th><th>Open</th><th>Closed</th></tr></thead><tbody>${ps.map(p=>{const x=S.stats[p.id];if(!x||x.err)return'';const o=x.actions.filter(s=>s==='Active').length;return`<tr class="click" data-go="p-${esc(p.id)}"><td><b>${esc(p.name)}</b></td><td>${x.meetings}</td><td>${x.files}</td><td>${x.actions.length}</td><td>${o}</td><td>${x.actions.length-o}</td></tr>`}).join('')}</tbody></table></div>`:'';
  app.innerHTML=`<h1>Dashboard</h1>
  <div class="dash"><aside><div class="row" style="justify-content:space-between"><h3>Projects</h3><button class="sm pri" id="newpb">New project</button></div>
   <nav class="plist" aria-label="Projects">${list||`<p class="muted" style="padding:8px">${S.projLoaded?'No projects yet.':esc(S.loadNote||'Loading…')}</p>`}</nav></aside>
  <section aria-label="Dashboard summary"><div class="row" style="justify-content:space-between"><h3>Dashboard summary · ${S.dash==='all'?'All projects':esc(ps.find(p=>p.id===S.dash)?.name||'')}</h3><button class="sm ghost" id="refresh">Refresh</button></div>
-  ${ps.length?`<div class="tiles">${tiles.map(([c,l,n,sub,hot])=>`<button class="tile ${c}${hot?' hot':''}" data-tile="${c}"><span>${l}</span><b>${n}</b>${sub?`<small>${esc(sub)}</small>`:''}</button>`).join('')}<div class="conn" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>${by}`:`<div class="panel empty">Create a project to start tracking meetings.</div>`}
+  ${ps.length?`<div class="dtop"><button class="tile" data-tile="t-m"><span>Total meetings</span><b>${v(meetings)}</b></button><button class="tile" data-tile="t-f"><span>Total files uploaded</span><b>${v(files)}</b></button>${actionTree(v(total),v(open),v(done),v(notdone),(c,f)=>`data-tile="${c}"`)}</div>${by}`:`<div class="panel empty">Create a project to start tracking meetings.</div>`}
  </section></div>`;
  $('#newpb').onclick=projectDialog;$('#refresh').onclick=()=>loadStats(true);
  app.querySelectorAll('[data-dash]').forEach(b=>b.onclick=()=>{S.dash=b.dataset.dash;render()});
+ app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{location.hash='p-'+b.dataset.open});
  app.querySelectorAll('[data-tile]').forEach(b=>b.onclick=()=>{
   if(S.dash==='all'){const d=$('#dlg');d.innerHTML=`<h2>Please select a Project first</h2><p class="muted">Pick a project from the list on the left, then click a tile.</p><div class="row"><button class="pri" id="sel-ok">OK</button></div>`;d.showModal();$('#sel-ok').onclick=()=>d.close();return}
   const id=S.dash,t=b.dataset.tile;
-  if(t==='t-a')S.actFilter='All';if(t==='t-o')S.actFilter='Active';if(t==='t-c')S.actFilter='AllClosed';
+  S.actFilter={'t-a':'All','t-o':'Active','t-d':'Done','t-n':'Closed'}[t]||S.actFilter;
   location.hash='p-'+id+({'t-m':'','t-f':'-files'}[t]??'-actions')});
  app.querySelectorAll('[data-go]').forEach(r=>r.onclick=()=>location.hash=r.dataset.go)}
 
@@ -262,7 +275,7 @@ function renderMeetings(app,p){
  const mt=[['files','Files',md],['change','Changes',cnt('change')],['risk','Risks',cnt('risk')],['opportunity','Opportunities',cnt('opportunity')],['decision','Decisions',cnt('decision')],['update','Updates',cnt('update')]];
  const done=S.actions.filter(a=>a.status==='Done').length,nd=S.actions.filter(a=>a.status==='Closed').length;
  const band=m?`<div class="mtop"><section aria-label="This meeting"><h3 style="margin-bottom:6px">This meeting · ${fmtDate(m.date)}</h3><div class="mtiles">${mt.map(([k,l,n])=>`<button class="tile${n?'':' zero'}${k==='risk'&&n?' hot':''}" data-mt="${k}"><span>${l}</span><b>${n}</b></button>`).join('')}</div></section>
-  <section aria-label="Action items"><h3 style="margin-bottom:6px">Action items · whole project</h3><div class="atiles"><button class="tile t-a" data-at="All"><span>Total action items</span><b>${S.actions.length}</b></button><div class="conn" aria-hidden="true"><i></i><i></i><i></i><i></i></div><button class="tile t-o${open?' hot':''}" data-at="Active"><span>Open action items</span><b>${open}</b></button><button class="tile t-c" data-at="AllClosed"><span>Closed action items</span><b>${done+nd}</b><small>${done} done · ${nd} no action</small></button></div></section></div>`:'';
+  <section aria-label="Action items"><h3 style="margin-bottom:6px">Action items · whole project</h3>${actionTree(S.actions.length,open,done,nd,(c,f)=>`data-at="${f}"`)}</section></div>`:'';
  app.innerHTML=`<h1>${esc(p.name)}</h1><p class="lede">${esc(p.kind||'')} · meets ${esc((p.cadence||'').toLowerCase())} · fiscal year starts ${esc(p.fiscal||'')}${S.loadNote?' · '+esc(S.loadNote):''}</p>
  ${band}
  <div class="grid2">${left}<div id="mpane">${m?meetingPane(m):`<div class="panel empty"><h2>Add your first meeting</h2><p>Create a meeting, then drop in its packet, budget, minutes and notes. Claude reads every page, including scanned ones.</p><button class="pri" id="addm2">Add meeting</button></div>`}</div></div>`;
