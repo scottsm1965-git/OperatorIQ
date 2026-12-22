@@ -97,7 +97,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .atiles .conn i:nth-child(2){left:calc(25% - 2px);right:calc(25% - 2px)}.atiles .conn i:nth-child(3){left:calc(25% - 3px)}.atiles .conn i:nth-child(4){right:calc(25% - 3px)}
 .tile.zero b{color:var(--mute)}
 .seg{display:flex;flex-direction:column;gap:3px;align-items:stretch;min-width:128px}.seg button{white-space:nowrap;min-height:24px;padding:0 8px;font-size:12px;border-width:1px;text-align:left}
-.vchk{display:grid;gap:4px;min-width:130px}.vchk label{display:flex;gap:6px;align-items:center;color:var(--ink);white-space:nowrap;font-size:12px;cursor:pointer}.vchk input{width:15px;min-height:15px;height:15px;margin:0;accent-color:var(--brick)}
+.vchk{display:grid;gap:4px;min-width:130px}.atbl{table-layout:fixed}.atbl input{min-width:0!important}@media(max-width:600px){.atbl{table-layout:auto}}.vchk label{display:flex;gap:6px;align-items:center;color:var(--ink);white-space:nowrap;font-size:12px;cursor:pointer}.vchk input{width:15px;min-height:15px;height:15px;margin:0;accent-color:var(--brick)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0;border-top:2px solid var(--ink);margin-top:20px}
 .stats div{padding:8px;border-bottom:1px solid var(--rule)}
 .stats b{display:block;font-size:24px;line-height:1.1}
@@ -306,18 +306,18 @@ function meetingPane(m){
 
 function proposalsBlock(pr,m){
  const nws=(pr.newActions||[]).map((n,i)=>`<tr data-prop="n${i}"><td><b>${esc(n.text)}</b><br><span class="muted">From ${esc(meetingLabel(m))}</span></td>
-  <td>${statusChecks({status:'Active'})}</td>
-  <td><input data-pf="owner" value="${esc(n.owner||'')}" aria-label="Owner" placeholder="Owner" style="min-width:110px"></td></tr>`).join('');
+  <td><input data-pf="owner" value="${esc(n.owner||'')}" aria-label="Owner" placeholder="Owner" style="min-width:100px"></td>
+  <td>${statusChecks({status:'Active'})}</td><td><span class="muted">—</span></td></tr>`).join('');
  if(!nws)return'';
  return`<div class="sec panel" style="background:var(--soft)"><h3>Suggested new action items</h3><p class="muted" style="margin:4px 0 8px">Tick a status and set the owner for each, then save. Open items carry forward to later meetings until closed.</p>
- <div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Status</th><th>Owner</th></tr></thead><tbody>${nws}</tbody></table></div>
+ <div class="scroll"><table class="stack atbl"><colgroup><col style="width:46%"><col style="width:20%"><col style="width:20%"><col style="width:14%"></colgroup><thead><tr><th>Action</th><th>Owner</th><th>Status</th><th>Date updated</th></tr></thead><tbody>${nws}</tbody></table></div>
  <div class="row" style="margin-top:10px"><button class="sm pri" id="applyp">Save action items</button><button class="sm ghost" id="skipp">Dismiss all</button></div></div>`}
 function meetingActions(m){
  const hints={};(m.summary?.proposals?.actionUpdates||[]).forEach(u=>hints[u.id]=u);
  const md=m.date||'';
  const rows=S.actions.filter(a=>firstDate(a)<=md&&(a.status==='Active'||closedDate(a)>=md)).sort((a,b)=>firstDate(a).localeCompare(firstDate(b)));
  return`<div class="sec"><div class="row" style="justify-content:space-between"><h3>Action items</h3><span class="muted">Open items carry forward until closed</span></div>
- ${rows.length?`<div class="scroll"><table class="stack" style="margin-top:6px"><thead><tr><th>Action</th><th>Owner</th><th>Status</th><th>Date updated</th></tr></thead><tbody>${rows.map(a=>{const h=hints[a.id];const carried=firstDate(a)<md;const ls=lastSeen(a);
+ ${rows.length?`<div class="scroll"><table class="stack atbl" style="margin-top:6px"><colgroup><col style="width:46%"><col style="width:20%"><col style="width:20%"><col style="width:14%"></colgroup><thead><tr><th>Action</th><th>Owner</th><th>Status</th><th>Date updated</th></tr></thead><tbody>${rows.map(a=>{const h=hints[a.id];const carried=firstDate(a)<md;const ls=lastSeen(a);
   return`<tr data-maid="${esc(a.id)}"><td><b>${esc(a.text)}</b>${carried?' <span class="tag">Carried forward</span>':''}<br><span class="muted">${fromLabel(a)}</span>${h&&a.status==='Active'&&h.status!=='Active'?`<br><span class="err">Suggested: ${esc(STATUS_LABEL[h.status]||h.status)}</span>`:''}</td><td><input data-k="owner" value="${esc(a.owner||'')}" aria-label="Owner" placeholder="Owner" style="min-width:100px"></td><td>${statusChecks(a)}</td><td>${ls?fmtDate(ls):'<span class="muted">—</span>'}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="muted" style="margin:6px 0">No action items for this meeting.</p>'}
  <form id="addma" class="row" style="margin-top:8px"><input id="ma-text" placeholder="Add an action item from this meeting" aria-label="New action item" style="flex:3 1 220px"><input id="ma-owner" placeholder="Owner" aria-label="Owner" style="flex:1 1 120px"><button class="sm">Add</button></form></div>`}
 
