@@ -601,12 +601,12 @@ THIS MEETING'S FILES (key points extracted from each):
 ${JSON.stringify(cur)}
 ${prev?`\nPREVIOUS MEETING'S FILES:\n${JSON.stringify(before)}\n\nPREVIOUS MEETING'S TABLE:\n${JSON.stringify(prev.summary?.entries||[])}`:''}`;
  if(prompt.length>240000)prompt=prompt.slice(0,240000);
- btn.disabled=true;btn.textContent='Building…';out.innerHTML='<p class="muted">Claude is comparing this meeting with the last one. This usually takes under a minute.</p>';
+ const acts0=S.actions.slice();btn.disabled=true;btn.textContent='Building…';out.innerHTML='<p class="muted">Claude is comparing this meeting with the last one. This usually takes under a minute.</p>';
  try{const r=await sample.json(prompt,{modelTier:'complex'});
   const entries=(Array.isArray(r.entries)?r.entries:[]).map(e=>({kind:KINDS.includes(e.kind)?e.kind:'update',category:String(e.category||''),title:String(e.title||''),detail:String(e.detail||''),prior:String(e.prior||''),current:String(e.current||''),source:String(e.source||'')}));
-  const actionUpdates=(Array.isArray(r.actionUpdates)?r.actionUpdates:[]).filter(u=>S.actions.some(a=>a.id===u.id)&&STATUSES.includes(u.status));
+  const actionUpdates=(Array.isArray(r.actionUpdates)?r.actionUpdates:[]).filter(u=>acts0.some(a=>a.id===u.id)&&STATUSES.includes(u.status));
   const newActions=(Array.isArray(r.newActions)?r.newActions:[]).filter(n=>n&&n.text).map(n=>({text:String(n.text),owner:String(n.owner||''),note:String(n.note||'')}));
-  await put(P.meetings(pid)+'/'+m.id,{...S.meetings.find(x=>x.id===m.id),id:undefined,summary:{entries,generatedAt:today(),basis:`${cur.length} file${cur.length===1?'':'s'}${prev?' compared with '+before.length+' from '+fmtDate(prev.date):''}`,proposals:{actionUpdates,newActions,applied:false}}});
+  await patch(P.meetings(pid)+'/'+m.id,{summary:{entries,generatedAt:today(),basis:`${cur.length} file${cur.length===1?'':'s'}${prev?' compared with '+before.length+' from '+fmtDate(prev.date):''}`,proposals:{actionUpdates,newActions,applied:false}}});
  }catch(e){out.innerHTML=`<p class="err">Could not build the table (${esc(e.code||e.message)}). ${e.code==='rate_limited'?'Your Claude usage limit was reached; try again later.':'Try again.'}</p>`;btn.disabled=false;btn.textContent='Build table'}}
 
 async function applyProposals(m){const pr=m.summary.proposals;const pid=S.pid;const d=today();
