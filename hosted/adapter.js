@@ -152,7 +152,7 @@
     return (profs || []).filter(p => !p.is_admin).map(p => ({
       path: 'access/' + p.id,
       data: { projects: Object.fromEntries((acc || []).filter(a => a.user_id === p.id).map(a => [a.project_id, 'view'])), perms: { actions: p.can_edit_actions, notes: p.can_add_notes }, role: 'member' },
-      seen: { path: 'visitors/' + p.id, data: { lastSeen: p.last_seen ? p.last_seen.slice(0, 10) : null } }
+      seen: { path: 'visitors/' + p.id, data: { lastSeen: p.last_seen || null } }
     }));
   }
   async function readCollection(path) {
