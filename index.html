@@ -296,11 +296,11 @@ function renderHome(app){
   <dl><div><dt>Meetings</dt><dd>${n(x,'meetings')}</dd></div><div><dt>Files</dt><dd>${n(x,'files')}</dd></div><div><dt>Open items</dt><dd class="${open>0?'hot':''}">${open}</dd></div></dl></button>`};
  const empty=`<p class="muted">${S.projLoaded?(S.admin?'No projects yet. Use New project to add one.':'No projects have been shared with you yet. Ask the app’s owner to give you access.'):esc(S.loadNote||'Loading…')}</p>`;
  app.innerHTML=`<h1>Dashboard</h1>
- <div class="dash ${S.admin?'':'solo'}">${S.admin?`<aside><h3>Admin</h3><nav class="admnav" aria-label="Admin"><button id="newpb">New project</button><a href="#users">Users</a></nav></aside>`:''}
+ <div class="dash ${S.admin||HOSTED?'':'solo'}">${S.admin?`<aside><h3>Admin</h3><nav class="admnav" aria-label="Admin"><button id="newpb">New project</button><a href="#users">Users</a>${HOSTED?'<button id="chpw">Change password</button>':''}</nav></aside>`:HOSTED?`<aside><h3>Account</h3><nav class="admnav" aria-label="Account"><button id="chpw">Change password</button></nav></aside>`:''}
  <section aria-label="Projects"><div class="row" style="justify-content:space-between"><h3>Projects</h3><button class="sm ghost" id="refresh">Refresh</button></div>
   ${ps.length?`<div class="ptiles">${ps.map(tile).join('')}</div>`:empty}
  </section></div>`;
- if($('#newpb'))$('#newpb').onclick=projectDialog;$('#refresh').onclick=()=>loadStats(true);
+ if($('#newpb'))$('#newpb').onclick=projectDialog;$('#refresh').onclick=()=>loadStats(true);if($('#chpw'))$('#chpw').onclick=()=>HOSTED.changePassword();
  app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{location.hash='p-'+b.dataset.open});
  const grid=app.querySelector('.ptiles');if(!grid)return;
  const save=()=>{try{localStorage.setItem('oiq-order',JSON.stringify([...grid.children].map(t=>t.dataset.open)))}catch(e){}};

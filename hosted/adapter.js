@@ -108,9 +108,8 @@
       const host = document.querySelector('header .in') || document.querySelector('header');
       if (!host || document.querySelector('.oiq-acct')) return !!host;
       const d = document.createElement('div'); d.className = 'oiq-acct';
-      d.innerHTML = `<span class="muted"></span><button class="sm ghost" data-a="pw">Change password</button><button class="sm ghost" data-a="out">Sign out</button>`;
+      d.innerHTML = `<span class="muted"></span><button class="sm ghost" data-a="out">Sign out</button>`;
       d.querySelector('span').textContent = me.name || me.email;
-      d.querySelector('[data-a=pw]').onclick = () => showChangePassword(false);
       d.querySelector('[data-a=out]').onclick = async () => { await sb.auth.signOut(); location.hash = ''; location.reload(); };
       host.append(d); return true;
     };
@@ -303,7 +302,7 @@
     return out;
   }
 
-  window.OIQ_HOSTED = { fileUrl, adminUsers, refreshUsers: () => changed('access/x'), supabase: sb };
+  window.OIQ_HOSTED = { changePassword: () => showChangePassword(false), fileUrl, adminUsers, refreshUsers: () => changed('access/x'), supabase: sb };
   const services = { db, user, assets, sample };
   window.claude = { use: async name => { await ready; return services[name] || null; } };
 })();
