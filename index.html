@@ -90,18 +90,19 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .mp button,.mp input,.mp select,.mp textarea{font-size:12px}.mp td,.mp .chk,.mp label{font-size:12px}.mp .tag{font-size:11px}
 .mtop{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;margin-top:10px;align-items:start}
 @media(max-width:760px){.mtop{grid-template-columns:minmax(0,1fr)}}
-.mtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:8px;row-gap:16px}
+.mtop .tile,.dtop .tile{min-height:64px}@media(min-width:1000px){.mtop .tile,.dtop .tile{height:64px;overflow:hidden}}
 .mtiles .tile b,.atiles .tile b{font-size:22px}
 .dtop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:10px;align-items:start;margin-top:8px;max-width:1000px}
 @media(max-width:640px){.dtop{grid-template-columns:repeat(2,minmax(0,1fr))}.dtop .atree{grid-column:1/3}}
 .atree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:8px}
 .atree .t-a{grid-column:1/4}.atree .kids{display:contents}
-.conn3{grid-column:1/4;position:relative;height:24px}.conn3 i{position:absolute;background:var(--ink)}
-.conn3 i:nth-child(1){left:50%;top:0;width:2px;height:12px;margin-left:-1px}
-.conn3 i:nth-child(2){left:calc(100%/6 - 4px/3);right:calc(100%/6 - 4px/3);top:11px;height:2px}
-.conn3 i:nth-child(3){left:calc(100%/6 - 4px/3 - 1px);top:11px;width:2px;height:13px}
-.conn3 i:nth-child(4){left:50%;margin-left:-1px;top:11px;width:2px;height:13px}
-.conn3 i:nth-child(5){right:calc(100%/6 - 4px/3 - 1px);top:11px;width:2px;height:13px}
+.conn3{grid-column:1/4;position:relative;height:16px}.conn3 i{position:absolute;background:var(--ink)}
+.conn3 i:nth-child(1){left:50%;top:0;width:2px;height:8px;margin-left:-1px}
+.conn3 i:nth-child(2){left:calc(100%/6 - 4px/3);right:calc(100%/6 - 4px/3);top:7px;height:2px}
+.conn3 i:nth-child(3){left:calc(100%/6 - 4px/3 - 1px);top:7px;width:2px;height:9px}
+.conn3 i:nth-child(4){left:50%;margin-left:-1px;top:7px;width:2px;height:9px}
+.conn3 i:nth-child(5){right:calc(100%/6 - 4px/3 - 1px);top:7px;width:2px;height:9px}
 .atree .tile b{font-size:22px}.atree .kids .tile span{white-space:normal;line-height:1.2}
 .atiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}
 .atiles .t-a{grid-area:1/1/2/3}.atiles .conn{grid-area:2/1/3/3}.atiles .t-o{grid-area:3/1}.atiles .t-c{grid-area:3/2}
