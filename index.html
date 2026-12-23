@@ -116,6 +116,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .tabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);margin:12px 0 12px;flex-wrap:wrap}
 .tabs button{border:0;border-radius:4px 4px 0 0;background:transparent}
 .tabs button.on{background:var(--ink);color:var(--bg)}
+dialog.wide{max-width:min(1200px,96vw)}.vbody{margin-top:10px;max-height:78vh;overflow:auto;background:var(--bg);border-radius:6px;padding:8px}.vpage{display:block;width:100%;height:auto;margin:0 auto 10px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}.sheet table{border-collapse:collapse;font-size:12px;background:#fff;color:#111}.sheet td{border:1px solid #d0d0d0;padding:2px 6px;white-space:nowrap}.docx-host{background:#fff;color:#111}a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit;border:1px solid var(--ink);border-radius:6px;padding:4px 10px;font-weight:600}
 dialog{border:1px solid var(--rule);border-radius:8px;background:var(--panel);color:var(--ink);max-width:min(720px,94vw);width:100%;padding:16px}
 dialog::backdrop{background:#0007}
 .prose{white-space:pre-wrap;font-size:14px;max-height:60vh;overflow:auto;background:var(--soft);padding:12px;border-radius:4px}
@@ -157,15 +158,16 @@ const LIBS={
  pdf:['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'],
  xlsx:['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'],
  mammoth:['https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js'],
- jszip:['https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js']};
+ jszip:['https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'],
+ docx:['https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js','https://cdn.jsdelivr.net/npm/docx-preview@0.3.7/dist/docx-preview.min.js']};
 const loaded={};
 function loadScript(src){return loaded[src]||(loaded[src]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>{delete loaded[src];rej(new Error('Could not load '+src))};document.head.append(s)}))}
 async function lib(name){for(const s of LIBS[name])await loadScript(s);
  if(name==='pdf'){const p=window.pdfjsLib;p.GlobalWorkerOptions.workerSrc=LIBS.pdf[1];return p}
- return {xlsx:window.XLSX,mammoth:window.mammoth,jszip:window.JSZip}[name]}
+ return {xlsx:window.XLSX,mammoth:window.mammoth,jszip:window.JSZip,docx:window.docx}[name]}
 
 /* ---------- db paths ---------- */
-const P={proj:id=>'projects/'+id,meetings:p=>'projects/'+p+'/meetings',docs:p=>'projects/'+p+'/docs',actions:p=>'projects/'+p+'/actions',pages:(p,d)=>'projects/'+p+'/docs/'+d+'/pages'};
+const P={proj:id=>'projects/'+id,meetings:p=>'projects/'+p+'/meetings',docs:p=>'projects/'+p+'/docs',actions:p=>'projects/'+p+'/actions',pages:(p,d)=>'projects/'+p+'/docs/'+d+'/pages',orig:(p,d)=>'projects/'+p+'/docs/'+d+'/orig'};
 const clean=o=>JSON.parse(JSON.stringify(o));
 async function put(path,data){return db.doc(path).set(clean(data))}
 async function patch(path,data){return db.doc(path).update(clean(data))}
@@ -300,7 +302,7 @@ function fillFilesDlg(){const d=$('#dlg');const m=S.meetings.find(x=>x.id===S.fi
  $('#fd-x').onclick=()=>d.close();$('#fd-add').onclick=()=>$('#fin').click();
  d.ondragover=e=>e.preventDefault();d.ondrop=e=>{e.preventDefault();addFiles([...e.dataTransfer.files],m)};
  $('#savenote').onclick=()=>{const t=$('#note').value.trim();if(!t)return;$('#note').value='';$('#note').blur();addFiles([new File([t],'Notes '+today()+'.txt',{type:'text/plain'})],m,'note')};
- d.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{S.filesDlg=null;viewDoc(S.docs.find(x=>x.id===b.dataset.view))});
+ d.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>viewFile(S.docs.find(x=>x.id===b.dataset.view)));
  d.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const doc=S.docs.find(x=>x.id===b.dataset.del);S.filesDlg=null;confirmDlg('Remove '+doc.name+'?','Its extracted text goes too. Rebuild the table afterwards if needed.',async()=>{await deleteDoc(doc);filesDialog(m)})})}
 function meetingPane(m){
  const docs=S.docs.filter(d=>d.meetingId===m.id);
@@ -385,6 +387,7 @@ async function viewDoc(d){const dl=$('#dlg');dl.innerHTML=`<h2>${esc(d.name)}</h
  $('#dx').onclick=()=>dl.close()}
 
 async function deleteDoc(d){const pid=S.pid;const snap=await db.collection(P.pages(pid,d.id)).get();for(const x of snap.docs)await db.doc(P.pages(pid,d.id)+'/'+x.id).delete();
+ if(d.orig){const o=await db.collection(P.orig(pid,d.id)).get();for(const x of o.docs)await db.doc(P.orig(pid,d.id)+'/'+x.id).delete()}
  if(d.assetId&&assets){try{await assets.delete(d.assetId)}catch(e){}}await db.doc(P.docs(pid)+'/'+d.id).delete()}
 
 /* ---------- file reading ---------- */
@@ -412,6 +415,7 @@ async function processFile({id,file,pid,project}){
  const e=ext(file.name);const path=P.docs(pid)+'/'+id;let pages=[];let scanned=0;
  prog(id,'Opening…',0.02);
  if(assets&&(e==='pdf'||/^(png|jpe?g|webp)$/.test(e))){try{const a=await assets.upload(file);await patch(path,{assetId:a.id})}catch(err){console.warn('asset upload',err)}}
+ else await keepOriginal(file,pid,id,path);
  if(e==='pdf'){const r=await readPdf(file,id,project);pages=r.pages;scanned=r.scanned}
  else if(/^(png|jpe?g|webp)$/.test(e)){const blobs=await splitImage(file);const t=await transcribe(blobs.map(b=>[b]),file.name,project,1,id);pages=[{n:1,text:t[0],scanned:true}];scanned=1}
  else if(/^(xlsx|xls|xlsm|csv)$/.test(e)){pages=await readSheet(file)}
@@ -425,6 +429,40 @@ async function processFile({id,file,pid,project}){
  prog(id,'Claude is pulling out key points…',0.85);
  const digest=await digestDoc(pages,file.name,project);
  await patch(path,{status:'ready',digest,error:''})}
+
+/* originals of non-PDF files are kept in db in chunks, so View can show the real file */
+const CHUNK=180000,ORIG_MAX=12e6;
+async function keepOriginal(file,pid,id,path){if(file.size>ORIG_MAX)return;try{
+ const u=new Uint8Array(await file.arrayBuffer());let n=0;
+ for(let i=0;i<u.length;i+=CHUNK,n++){let b='';const c=u.subarray(i,i+CHUNK);for(let k=0;k<c.length;k+=8192)b+=String.fromCharCode.apply(null,c.subarray(k,k+8192));
+  await db.doc(P.orig(pid,id)+'/'+String(n).padStart(4,'0')).set({n,b64:btoa(b)})}
+ await patch(path,{orig:{chunks:n,size:u.length,type:file.type||''}})}catch(err){console.warn('keep original',err)}}
+async function loadOriginal(d){const snap=await db.collection(P.orig(S.pid,d.id)).get();const parts=snap.docs.map(x=>x.data()).sort((a,b)=>a.n-b.n);
+ if(!parts.length||parts.length<(d.orig?.chunks||0))return null;const bins=parts.map(p=>{const s=atob(p.b64);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u});
+ const out=new Uint8Array(bins.reduce((a,b)=>a+b.length,0));let o=0;for(const b of bins){out.set(b,o);o+=b.length}return out}
+
+async function viewFile(d){if(!d)return;S.filesDlg=null;const dl=$('#dlg');dl.classList.add('wide');
+ const e=ext(d.name);const blobUrl=d.assetId?'/_blob/'+encodeURIComponent(d.assetId):'';
+ dl.innerHTML=`<div class="row" style="justify-content:space-between;gap:8px"><h2 style="margin:0">${esc(d.name)}</h2><div class="row">${blobUrl?`<a class="btn sm" href="${blobUrl}" target="_blank" rel="noopener">Open in new tab</a>`:''}<button class="sm" id="vtext">Text Claude read</button><button class="sm" id="dx">Close</button></div></div><div id="vbody" class="vbody"><p class="muted">Loading the file…</p></div>`;
+ if(!dl.open)dl.showModal();$('#dx').onclick=()=>dl.close();$('#vtext').onclick=()=>{dl.classList.remove('wide');viewDoc(d)};
+ const body=$('#vbody');const msg=t=>{body.innerHTML=`<p class="muted">${t}</p>`};
+ try{
+  if(d.assetId&&e==='pdf'){const pdfjs=await lib('pdf');const r=await fetch(blobUrl);if(!r.ok)throw new Error('File not found');const buf=new Uint8Array(await r.arrayBuffer());
+   const doc=await pdfjs.getDocument({data:buf,isEvalSupported:false}).promise;body.innerHTML='';const w=Math.min(body.clientWidth||900,1100);
+   for(let i=1;i<=doc.numPages;i++){if(!dl.open)return;const pg=await doc.getPage(i);const v1=pg.getViewport({scale:1});const sc=w/v1.width*(window.devicePixelRatio||1);const vp=pg.getViewport({scale:sc});
+    const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;c.className='vpage';c.setAttribute('aria-label','Page '+i);body.append(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}
+   return}
+  if(d.assetId){body.innerHTML=`<img class="vpage" alt="${esc(d.name)}" src="${blobUrl}">`;return}
+  if(!d.orig){msg(d.kind==='notes'||e==='txt'?'':'The original wasn’t kept for this file because it was added before the viewer existed. Remove it and add it again to see the original here, or click “Text Claude read”.');
+   if(d.kind==='notes'||e==='txt'){const snap=await db.collection(P.pages(S.pid,d.id)).get();body.innerHTML=`<div class="prose"></div>`;body.firstChild.textContent=snap.docs.map(x=>x.data()).sort((a,b)=>a.n-b.n).map(p=>p.text).join('\n\n')}return}
+  const u=await loadOriginal(d);if(!u){msg('The original file could not be loaded. Click “Text Claude read” to see its contents.');return}
+  if(/^(xlsx|xls|xlsm|csv)$/.test(e)){const X=await lib('xlsx');const wb=X.read(u,{type:'array',cellStyles:true});
+   body.innerHTML=`<div class="tabs" id="vtabs">${wb.SheetNames.map((n,i)=>`<button data-sh="${i}" class="${i?'':'on'}">${esc(n)}</button>`).join('')}</div><div class="scroll sheet" id="vsheet"></div>`;
+   const show=i=>{$('#vsheet').innerHTML=X.utils.sheet_to_html(wb.Sheets[wb.SheetNames[i]],{header:'',footer:''});body.querySelectorAll('[data-sh]').forEach(b=>b.classList.toggle('on',+b.dataset.sh===i))};
+   body.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>show(+b.dataset.sh));show(0);return}
+  if(e==='docx'){const dx=await lib('docx');body.innerHTML='<div class="docx-host"></div>';await dx.renderAsync(new Blob([u]),body.firstChild,null,{inWrapper:true,ignoreLastRenderedPageBreak:true,experimental:true,useBase64URL:true});return}
+  msg(`${e==='pptx'?'PowerPoint':'Older Word (.doc)'} files can’t be shown as-is in the browser. Click “Text Claude read” to see the text from every ${e==='pptx'?'slide':'page'}.`)
+ }catch(err){msg('Could not show this file: '+esc(err.message||String(err)))}}
 
 async function readPdf(file,id,project){
  const pdfjs=await lib('pdf');const buf=new Uint8Array(await file.arrayBuffer());
@@ -575,12 +613,17 @@ function renderActions(app,p){
 
 /* ---------- files ---------- */
 function renderFiles(app,p){
- const mt=id=>S.meetings.find(x=>x.id===id);
- const docs=[...S.docs].sort((a,b)=>((mt(b.meetingId)?.date||'')+(b.createdAt||'')).localeCompare((mt(a.meetingId)?.date||'')+(a.createdAt||'')));
- app.innerHTML=`<h1>Files</h1><p class="lede">${esc(p.name)} · ${docs.length} file${docs.length===1?'':'s'} across ${S.meetings.length} meeting${S.meetings.length===1?'':'s'}. Add files from a meeting's page.</p>
- ${docs.length?`<div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>File</th><th>Meeting</th><th>Type</th><th>Pages</th><th>Status</th><th></th></tr></thead><tbody>${docs.map(d=>{const m=mt(d.meetingId);return`<tr><td><b>${esc(d.name)}</b>${d.digest?.summary?`<br><small class="muted">${esc(d.digest.summary.slice(0,160))}${d.digest.summary.length>160?'…':''}</small>`:''}</td><td>${m?`<a href="#p-${esc(p.id)}" data-m="${esc(m.id)}">${fmtDate(m.date)}</a>`:''}</td><td>${esc(d.digest?.docType||d.kind||'')}</td><td>${d.pageCount||''}</td><td>${d.status==='ready'?'<span class="s-Done">Read</span>':d.status==='error'?`<span class="err">${esc(d.error||'Failed')}</span>`:S.jobs[d.id]?'Reading…':'<span class="muted">Interrupted</span>'}</td><td>${d.status==='ready'?`<button class="sm ghost" data-view="${esc(d.id)}">View</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`:`<div class="panel empty" style="margin-top:12px">No files yet. Open a meeting and drop its packet in.</div>`}`;
+ const ms=[...S.meetings].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ const groups=ms.map(m=>[m,S.docs.filter(d=>d.meetingId===m.id).sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||''))]);
+ const loose=S.docs.filter(d=>!ms.some(m=>m.id===d.meetingId));if(loose.length)groups.push([null,loose]);
+ const st=d=>d.status==='ready'?'<span class="s-Done">Read</span>':d.status==='error'?`<span class="err">${esc(d.error||'Failed')}</span>`:S.jobs[d.id]?'Reading…':'<span class="muted">Interrupted</span>';
+ const row=d=>`<tr><td><b>${esc(d.name)}</b>${d.digest?.summary?`<br><small class="muted">${esc(d.digest.summary.slice(0,160))}${d.digest.summary.length>160?'…':''}</small>`:''}</td><td>${esc(d.digest?.docType||d.kind||'')}</td><td>${d.pageCount||''}</td><td>${st(d)}</td><td style="text-align:right"><button class="sm" data-view="${esc(d.id)}">View</button></td></tr>`;
+ const cg='<colgroup><col style="width:52%"><col style="width:18%"><col style="width:8%"><col style="width:12%"><col style="width:10%"></colgroup>';
+ app.innerHTML=`<div class="mp"><h1>Files</h1><p class="lede">${esc(p.name)} · ${S.docs.length} file${S.docs.length===1?'':'s'} across ${S.meetings.length} meeting${S.meetings.length===1?'':'s'}, newest meeting first. Add files from a meeting's page.</p>
+ ${S.docs.length?groups.map(([m,docs])=>`<section style="margin-top:16px"><div class="row" style="justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:4px"><h3 style="margin:0">${m?`${fmtDate(m.date)} · ${esc(m.title||'Meeting')}`:'No meeting'}</h3><span class="muted">${docs.length} file${docs.length===1?'':'s'}${m?` · <a href="#p-${esc(p.id)}" data-m="${esc(m.id)}">Go to meeting</a>`:''}</span></div>
+  ${docs.length?`<div class="scroll"><table class="stack atbl">${cg}<thead><tr><th>File</th><th>Type</th><th>Pages</th><th>Status</th><th></th></tr></thead><tbody>${docs.map(row).join('')}</tbody></table></div>`:'<p class="muted" style="margin:6px 0">No files for this meeting.</p>'}</section>`).join(''):`<div class="panel empty" style="margin-top:12px">No files yet. Open a meeting and drop its packet in.</div>`}</div>`;
  app.querySelectorAll('[data-m]').forEach(a=>a.onclick=()=>{S.mid=a.dataset.m});
- app.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>viewDoc(S.docs.find(d=>d.id===b.dataset.view)))}
+ app.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>viewFile(S.docs.find(d=>d.id===b.dataset.view)))}
 
 /* ---------- settings ---------- */
 function renderSettings(app,p){
@@ -595,7 +638,7 @@ function renderSettings(app,p){
  $('#delp').onclick=()=>confirmDlg('Delete '+p.name+'?','This cannot be undone.',async()=>{for(const d of S.docs)await deleteDoc(d);for(const m of S.meetings)await db.doc(P.meetings(p.id)+'/'+m.id).delete();for(const a of S.actions)await db.doc(P.actions(p.id)+'/'+a.id).delete();await db.doc(P.proj(p.id)).delete();location.hash=''})}
 
 /* ---------- boot ---------- */
-$('#dlg').addEventListener('close',()=>{S.filesDlg=null});
+$('#dlg').addEventListener('close',()=>{S.filesDlg=null;$('#dlg').classList.remove('wide')});
 (async()=>{
  if(!window.claude){S.dbOk=false;render();return}
  db=await claude.use('db');
