@@ -116,6 +116,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .tabs{display:flex;gap:4px;border-bottom:2px solid var(--ink);margin:12px 0 12px;flex-wrap:wrap}
 .tabs button{border:0;border-radius:4px 4px 0 0;background:transparent}
 .tabs button.on{background:var(--ink);color:var(--bg)}
+th.c,td.c{text-align:center}@media(max-width:600px){td.c{text-align:start}}.psum{margin:4px 0 10px;max-width:900px;white-space:pre-wrap;color:var(--mute)}
 dialog.wide{max-width:min(1200px,96vw)}.vbody{margin-top:10px;max-height:78vh;overflow:auto;background:var(--bg);border-radius:6px;padding:8px}.vpage{display:block;width:100%;height:auto;margin:0 auto 10px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}.sheet table{border-collapse:collapse;font-size:12px;background:#fff;color:#111}.sheet td{border:1px solid #d0d0d0;padding:2px 6px;white-space:nowrap}.docx-host{background:#fff;color:#111}a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit;border:1px solid var(--ink);border-radius:6px;padding:4px 10px;font-weight:600}
 dialog{border:1px solid var(--rule);border-radius:8px;background:var(--panel);color:var(--ink);max-width:min(720px,94vw);width:100%;padding:16px}
 dialog::backdrop{background:#0007}
@@ -233,10 +234,11 @@ function projectDialog(){const d=$('#dlg');
  <label>Type<select id="np-kind"><option>Board</option><option>Committee</option><option>Business unit</option><option>Other</option></select></label>
  <label>Meets<select id="np-cad"><option>Monthly</option><option>Bi-monthly</option><option>Quarterly</option><option>Weekly</option><option>Annual</option><option>As needed</option></select></label>
  <label>Fiscal year starts<select id="np-fy">${['January','February','March','April','May','June','July','August','September','October','November','December'].map(m=>`<option>${m}</option>`).join('')}</select></label>
+ <label>Summary<textarea id="np-sum" rows="4" placeholder="What this project is, who's involved, what you're tracking…"></textarea></label>
  <div class="row"><button class="pri">Create project</button><button type="button" class="ghost" id="np-x">Cancel</button></div></form>`;
  d.showModal();$('#np-x').onclick=()=>d.close();
  $('#newp').onsubmit=async e=>{e.preventDefault();const name=$('#np-name').value.trim();if(!name)return;const id=uid();
-  try{await put(P.proj(id),{name,kind:$('#np-kind').value,cadence:$('#np-cad').value,fiscal:$('#np-fy').value,createdAt:today()});d.close();location.hash='p-'+id}catch(err){toast('Could not save: '+(err.code||err.message))}}}
+  try{await put(P.proj(id),{name,kind:$('#np-kind').value,cadence:$('#np-cad').value,fiscal:$('#np-fy').value,summary:$('#np-sum').value.trim(),createdAt:today()});d.close();location.hash='p-'+id}catch(err){toast('Could not save: '+(err.code||err.message))}}}
 function renderHome(app){
  const ps=S.projects.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
  if(S.dash!=='all'&&!ps.some(p=>p.id===S.dash))S.dash='all';
@@ -247,11 +249,11 @@ function renderHome(app){
  const v=n=>ready?n:'…';
  const tiles=[['t-m','Total meetings',v(meetings),''],['t-f','Total files uploaded',v(files),''],['t-a','Total action items',v(total),''],['t-o','Open action items',v(open),'',open>0],['t-c','Closed action items',v(done+notdone),ready?`${done} done · ${notdone} no action`:'']];
  const list=`<div class="pi all ${S.dash==='all'?'on':''}"><button data-dash="all" aria-pressed="${S.dash==='all'}"><b>ALL PROJECTS</b><small>${ps.length} project${ps.length===1?'':'s'}</small></button></div>`+ps.map(p=>`<div class="pi ${S.dash===p.id?'on':''}"><button data-dash="${esc(p.id)}" aria-pressed="${S.dash===p.id}"><b>${esc(p.name)}</b><small>${esc(p.kind||'')} · ${esc((p.cadence||'').toLowerCase())}</small></button><button class="sm" data-open="${esc(p.id)}" aria-label="Open ${esc(p.name)}" style="margin-right:6px">Open</button></div>`).join('');
- const by=S.dash==='all'&&ps.length>1&&ready?`<h3 style="margin-top:18px">By project</h3><div class="scroll"><table class="stack" style="margin-top:6px"><thead><tr><th>Project</th><th>Meetings</th><th>Files</th><th>Action items</th><th>Open</th><th>Closed</th></tr></thead><tbody>${ps.map(p=>{const x=S.stats[p.id];if(!x||x.err)return'';const o=x.actions.filter(s=>s==='Active').length;return`<tr class="click" data-go="p-${esc(p.id)}"><td><b>${esc(p.name)}</b></td><td>${x.meetings}</td><td>${x.files}</td><td>${x.actions.length}</td><td>${o}</td><td>${x.actions.length-o}</td></tr>`}).join('')}</tbody></table></div>`:'';
+ const by=S.dash==='all'&&ps.length>1&&ready?`<h3 style="margin-top:18px">By project</h3><div class="scroll"><table class="stack" style="margin-top:6px"><thead><tr><th>Project</th><th class="c">Meetings</th><th class="c">Files</th><th class="c">Action items</th><th class="c">Open</th><th class="c">Closed</th></tr></thead><tbody>${ps.map(p=>{const x=S.stats[p.id];if(!x||x.err)return'';const o=x.actions.filter(s=>s==='Active').length;return`<tr class="click" data-go="p-${esc(p.id)}"><td><b>${esc(p.name)}</b></td><td class="c">${x.meetings}</td><td class="c">${x.files}</td><td class="c">${x.actions.length}</td><td class="c">${o}</td><td class="c">${x.actions.length-o}</td></tr>`}).join('')}</tbody></table></div>`:'';
  app.innerHTML=`<h1>Dashboard</h1>
  <div class="dash"><aside><div class="row" style="justify-content:space-between"><h3>Projects</h3><button class="sm pri" id="newpb">New project</button></div>
   <nav class="plist" aria-label="Projects">${list||`<p class="muted" style="padding:8px">${S.projLoaded?'No projects yet.':esc(S.loadNote||'Loading…')}</p>`}</nav></aside>
- <section aria-label="Dashboard summary"><div class="row" style="justify-content:space-between"><h3>Dashboard summary · ${S.dash==='all'?'All projects':esc(ps.find(p=>p.id===S.dash)?.name||'')}</h3><button class="sm ghost" id="refresh">Refresh</button></div>
+ <section aria-label="Dashboard summary"><div class="row" style="justify-content:space-between"><h3>Dashboard summary · ${S.dash==='all'?'All projects':esc(ps.find(p=>p.id===S.dash)?.name||'')}</h3><button class="sm ghost" id="refresh">Refresh</button></div>${S.dash!=='all'?(()=>{const sp=ps.find(p=>p.id===S.dash);return sp?.summary?`<p class="psum">${esc(sp.summary)}</p>`:`<p class="psum"><i>No summary yet. Add one in this project's Settings.</i></p>`})():''}
   ${ps.length?`<div class="dtop"><button class="tile" data-tile="t-m"><span>Total meetings</span><b>${v(meetings)}</b></button><button class="tile" data-tile="t-f"><span>Total files uploaded</span><b>${v(files)}</b></button>${actionTree(v(total),v(open),v(done),v(notdone),(c,f)=>`data-tile="${c}"`)}</div>${by}`:`<div class="panel empty">Create a project to start tracking meetings.</div>`}
  </section></div>`;
  $('#newpb').onclick=projectDialog;$('#refresh').onclick=()=>loadStats(true);
@@ -631,10 +633,11 @@ function renderSettings(app,p){
  <label>Name<input id="ps-name" value="${esc(p.name)}"></label>
  <label>Type<select id="ps-kind">${['Board','Committee','Business unit','Other'].map(x=>`<option ${p.kind===x?'selected':''}>${x}</option>`).join('')}</select></label>
  <label>Meets<select id="ps-cad">${['Monthly','Bi-monthly','Quarterly','Weekly','Annual','As needed'].map(x=>`<option ${p.cadence===x?'selected':''}>${x}</option>`).join('')}</select></label>
+ <label>Summary<textarea id="ps-sum" rows="4">${esc(p.summary||'')}</textarea></label>
  <label>Fiscal year starts<select id="ps-fy">${['January','February','March','April','May','June','July','August','September','October','November','December'].map(x=>`<option ${p.fiscal===x?'selected':''}>${x}</option>`).join('')}</select></label>
  <button class="pri">Save</button></form></div>
  <div class="panel" style="max-width:640px;margin-top:20px"><h3>Delete project</h3><p class="muted">Removes this project's meetings, files, summaries and action items. Other projects are not affected.</p><button id="delp">Delete ${esc(p.name)}</button></div>`;
- $('#ps').onsubmit=async e=>{e.preventDefault();await patch(P.proj(p.id),{name:$('#ps-name').value.trim()||p.name,kind:$('#ps-kind').value,cadence:$('#ps-cad').value,fiscal:$('#ps-fy').value});toast('Saved')};
+ $('#ps').onsubmit=async e=>{e.preventDefault();await patch(P.proj(p.id),{name:$('#ps-name').value.trim()||p.name,kind:$('#ps-kind').value,cadence:$('#ps-cad').value,fiscal:$('#ps-fy').value,summary:$('#ps-sum').value.trim()});toast('Saved')};
  $('#delp').onclick=()=>confirmDlg('Delete '+p.name+'?','This cannot be undone.',async()=>{for(const d of S.docs)await deleteDoc(d);for(const m of S.meetings)await db.doc(P.meetings(p.id)+'/'+m.id).delete();for(const a of S.actions)await db.doc(P.actions(p.id)+'/'+a.id).delete();await db.doc(P.proj(p.id)).delete();location.hash=''})}
 
 /* ---------- boot ---------- */
