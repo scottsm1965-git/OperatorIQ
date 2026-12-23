@@ -707,8 +707,9 @@ async function exportBundle(st,btn){
     if(d.data.assetId){try{const r=await fetch('/_blob/'+encodeURIComponent(d.data.assetId));if(r.ok){zip.file('files/'+d.data.assetId,await r.blob());files++}}catch(e){}}}}
   zip.file('data.json',JSON.stringify(rows));say('Packing…');
   const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='operatoriq-export-'+today()+'.zip';document.body.append(a);a.click();a.remove();
-  say(`Exported ${rows.length} records and ${files} original files (${(blob.size/1048576).toFixed(1)} MB). If no download started, tell Claude and it will export for you.`)}
+  const dls=await claude.use('downloads');if(!dls)throw new Error('Saving files isn’t available in this view. Ask Claude to export for you.');
+  await dls.save({filename:'operatoriq-export-'+today()+'.zip',data:blob});
+  say(`Exported ${rows.length} records and ${files} original files (${(blob.size/1048576).toFixed(1)} MB).`)}
  catch(err){say('Export failed: '+(err.message||err))}
  btn.disabled=false}
 
