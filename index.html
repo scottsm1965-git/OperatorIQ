@@ -331,7 +331,7 @@ function renderHome(app){
    window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up)})})}
 
 /* ---------- project charts ---------- */
-const CHART_TYPES={trend:'Trend across meetings',compare:'Last vs this meeting',movers:'Top 5 movers (% change)'};
+const CHART_TYPES={quarters:'Prior 2 qtrs, current qtr, budget',trend:'Trend across meetings',compare:'Last vs this meeting',movers:'Top 5 movers (% change)'};
 const num=v=>{if(v===null||v===undefined||v==='')return null;const n=typeof v==='number'?v:parseFloat(String(v).replace(/[$,%\s]/g,'').replace(/^\((.*)\)$/,'-$1'));return Number.isFinite(n)?n:null};
 const fmtNum=(n,unit)=>{if(n===null||n===undefined)return'—';const a=Math.abs(n);const s=a>=1e4?Math.round(n).toLocaleString():(Math.round(n*100)/100).toLocaleString();return unit&&unit.trim()==='%'?s+'%':s};
 const pct=(a,b)=>a===null||b===null||a===0?null:(b-a)/Math.abs(a)*100;
@@ -356,6 +356,19 @@ function svgTrend(c,m){
   g+=`<text x="${(L+i*gw+gw/2).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--mute)">${esc(pt.label.slice(0,12))}</text>`});
  const leg=names.length>1?`<div class="clegend">${names.map((n,i)=>`<span><i style="background:${cols[i]}"></i>${esc(n)}</span>`).join('')}</div>`:'';
  return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.name)} by period" style="width:100%;height:auto">${g}</svg>${leg}`}
+function svgQuarters(c,m){const d=m.charts?.[c.id];if(!d)return'';
+ const bars=(Array.isArray(d.series)?d.series:[]).map(s=>({name:String(s.name||''),value:num(s.value)})).filter(b=>b.name);
+ const vals=bars.map(b=>b.value).filter(v=>v!==null);if(!vals.length)return'';
+ const lo=Math.min(0,...vals),hi=Math.max(0,...vals)||1;const W=360,H=160,T=16,B=24;const y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+ const gw=W/bars.length,bw=Math.min(54,gw*0.6);let g=`<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ink)"/>`;
+ bars.forEach((b,i)=>{const x=i*gw+(gw-bw)/2;const bud=/budget|plan|forecast/i.test(b.name);
+  if(b.value!==null){const ya=y(Math.max(0,b.value)),yb=y(Math.min(0,b.value));
+   g+=`<rect x="${x.toFixed(1)}" y="${ya.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1,yb-ya).toFixed(1)}" fill="${bud?'#fff':'var(--brick)'}" stroke="${bud?'#555':'none'}" stroke-dasharray="${bud?'3 2':''}"><title>${esc(b.name)}: ${fmtNum(b.value,c.unit)}</title></rect>`;
+   g+=`<text x="${(x+bw/2).toFixed(1)}" y="${(b.value<0?yb+11:ya-4).toFixed(1)}" text-anchor="middle" font-size="10" fill="var(--ink)">${fmtNum(b.value,c.unit)}</text>`}
+  else g+=`<text x="${(x+bw/2).toFixed(1)}" y="${y(0)-4}" text-anchor="middle" font-size="10" fill="var(--mute)">n/a</text>`;
+  g+=`<text x="${(i*gw+gw/2).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--mute)">${esc(b.name.slice(0,16))}</text>`});
+ const a=bars[2]?.value,bu=bars[3]?.value;const v=a!=null&&bu!=null?a-bu:null;
+ return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.name)}: prior two quarters, current quarter and budget" style="width:100%;height:auto">${g}</svg>${v===null?'':`<p class="csrc" style="color:var(--ink)">Current quarter vs budget: <b class="${v>=0?'up':'dn'}">${v>0?'+':''}${fmtNum(v,c.unit)}${bu?` (${(v/Math.abs(bu)*100>0?'+':'')}${(v/Math.abs(bu)*100).toFixed(1)}%)`:''}</b></p>`}`}
 function tblCompare(c,rows){if(!rows?.length)return'';
  return`<table class="ctbl"><thead><tr><th></th><th>Last</th><th>This</th><th>Change</th></tr></thead><tbody>${rows.slice(0,12).map(r=>{const ch=r.prior!==null&&r.current!==null?r.current-r.prior:null;const p=pct(r.prior,r.current);
   return`<tr><td>${esc(r.label)}</td><td>${fmtNum(r.prior,c.unit)}</td><td><b>${fmtNum(r.current,c.unit)}</b></td><td class="${ch>0?'up':ch<0?'dn':''}">${ch===null?'—':(ch>0?'+':'')+fmtNum(ch,c.unit)}${p===null?'':` <small>(${p>0?'+':''}${p.toFixed(1)}%)</small>`}</td></tr>`}).join('')}</tbody></table>`}
@@ -368,8 +381,8 @@ function chartsArea(p,m){const cs=Array.isArray(p.charts)?p.charts:[];
  if(!m)return'';
  if(!cs.length)return S.admin?`<p class="muted" style="margin:14px 0 0;font-size:12px">Add charts for this project in <a href="#p-${esc(p.id)}-settings">Settings</a>.</p>`:'';
  const cards=cs.map(c0=>{const d=m.charts?.[c0.id];const c={...c0,unit:c0.unit||d?.unit||''};let body='';
-  if(c.type==='trend')body=svgTrend(c,m);else{const rows=chartRows(c,m);body=c.type==='movers'?svgMovers(c,rows):tblCompare(c,rows)}
-  return`<div class="ccard"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:6px"><div><b>${esc(c.name)}</b>${d?.period||c.unit?`<small class="muted"> ${esc([c.type!=='trend'?d?.period:'',c.unit].filter(Boolean).join(' · '))}</small>`:''}</div>${S.admin&&d?`<button class="sm ghost" data-cedit="${esc(c.id)}">Edit</button>`:''}</div>
+  if(c.type==='trend')body=svgTrend(c,m);else if(c.type==='quarters')body=svgQuarters(c,m);else{const rows=chartRows(c,m);body=c.type==='movers'?svgMovers(c,rows):tblCompare(c,rows)}
+  return`<div class="ccard"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:6px"><div><b>${esc(c.name)}</b>${d?.period||c.unit?`<small class="muted"> ${esc([c.type==='compare'||c.type==='movers'?d?.period:'',c.unit].filter(Boolean).join(' · '))}</small>`:''}</div>${S.admin&&d?`<button class="sm ghost" data-cedit="${esc(c.id)}">Edit</button>`:''}</div>
    <div class="cbody">${body||`<p class="muted">${d?'No numbers found for this chart in this meeting’s files.':'No numbers yet. Click Update charts.'}</p>`}</div>${d?.source?`<p class="csrc">Source: ${esc(d.source)}</p>`:''}</div>`}).join('');
  return`<section class="charts" aria-label="Charts"><div class="row" style="justify-content:space-between;height:28px;margin-top:14px"><h3 style="margin:0">Charts · ${fmtDate(m.date)}</h3>${S.admin?`<div class="row"><span class="muted" id="cstat" style="font-size:12px">${esc(S.chartMsg||'')}</span><button class="sm" id="cupd">Update charts</button></div>`:''}</div><div class="cgrid">${cards}</div></section>`}
 function bindCharts(app,p,m){
@@ -390,6 +403,7 @@ Meeting: ${m.title||'Meeting'} on ${m.date}.
 For each chart below, find the figures in this meeting's files. Use exact figures as written, converted to plain numbers (no $ or commas; negatives as -). Keep one unit per chart and say it (for example "$K", "$", "%", "count"). Never invent or estimate a number: leave it null when the files don't give it. Prefer the most recent period the files report.
 Chart types:
 - "trend": one point for this meeting. Return {"period":"the period the numbers cover, e.g. Q3 2012 or Sep 2012","unit":"","series":[{"name":"e.g. Actual","value":0},{"name":"e.g. Budget","value":0}],"source":"file name and page"}. Use 1 to 3 series as the description asks.
+- "quarters": return {"unit":"","series":[{"name":"the quarter two before the current one, e.g. Q1 2012","value":0},{"name":"the previous quarter, e.g. Q2 2012","value":0},{"name":"the current quarter, e.g. Q3 2012","value":0},{"name":"current quarter budget, e.g. Q3 2012 Budget","value":0}],"source":""}. Always return exactly these 4 entries in this order; use actuals for the first three and the budget (or plan) for the fourth; null where the files don't show it.
 - "compare": return {"period":"","unit":"","rows":[{"label":"line name","prior":null,"current":0}],"source":""}. Put the current value in "current"; fill "prior" only when the files show the earlier value side by side. Up to 12 rows, in the order the files list them.
 - "movers": return {"period":"","unit":"","rows":[{"label":"line name","prior":0,"current":0}],"source":""} with every line item you can find (up to 60) that has both a prior/comparison value and a current value, as the description defines them.
 Reply with only JSON: {"charts":{"<chart id>":{...}}}
@@ -403,14 +417,15 @@ ${text}`;
   const r=await sample.json(prompt,{modelTier:'default'});const got=r&&r.charts&&typeof r.charts==='object'?r.charts:{};
   const out={};for(const c of cs){const d=got[c.id];if(!d||typeof d!=='object')continue;
    const o={period:String(d.period||''),unit:String(d.unit||c.unit||''),source:String(d.source||'').slice(0,300),updatedAt:today()};
-   if(c.type==='trend')o.series=(Array.isArray(d.series)?d.series:[]).slice(0,3).map(s=>({name:String(s.name||'Value').slice(0,40),value:num(s.value)}));
+   if(c.type==='trend'||c.type==='quarters')o.series=(Array.isArray(d.series)?d.series:[]).slice(0,c.type==='quarters'?4:3).map(s=>({name:String(s.name||'Value').slice(0,40),value:num(s.value)}));
    else o.rows=(Array.isArray(d.rows)?d.rows:[]).slice(0,c.type==='movers'?60:12).map(x=>({label:String(x.label||'').slice(0,80),prior:num(x.prior),current:num(x.current)})).filter(x=>x.label);
+   if(c.type==='quarters'&&o.series)for(const s of o.series)if(s.value===null&&!/budget|plan/i.test(s.name)){for(const pm of sortedMeetings().filter(x=>(x.date||'')<(m.date||''))){const q=pm.charts?.[c.id]?.series;const hit=q&&q.find(x=>String(x.name).toLowerCase()===s.name.toLowerCase()&&num(x.value)!==null);if(hit){s.value=num(hit.value);break}}}
    out[c.id]=o}
   await patch(P.meetings(S.pid)+'/'+m.id,{charts:out});say(`Updated ${Object.keys(out).length} of ${cs.length} charts.`)}
  catch(e){say('Could not update charts ('+(e.code||e.message)+').')}
  if(btn)btn.disabled=false}
 function editChartData(p,m,c){if(!c)return;const d=JSON.parse(JSON.stringify(m.charts?.[c.id]||{}));const dl=$('#dlg');dl.classList.remove('wide');
- const trend=c.type==='trend';const rows=trend?(d.series||[]):(d.rows||[]);
+ const trend=c.type==='trend'||c.type==='quarters';const rows=trend?(d.series||[]):(d.rows||[]);
  dl.innerHTML=`<h2>${esc(c.name)} · ${fmtDate(m.date)}</h2><form id="cef" style="display:grid;gap:8px">
  <div class="row" style="gap:8px"><label style="flex:1">Period<input name="period" value="${esc(d.period||'')}"></label><label style="width:110px">Unit<input name="unit" value="${esc(d.unit||'')}"></label></div>
  <div class="scroll" style="max-height:50vh"><table class="ctbl"><thead><tr>${trend?'<th>Series</th><th>Value</th>':'<th>Line</th><th>Last</th><th>This</th>'}<th></th></tr></thead><tbody id="cer">${rows.map((r,i)=>trend?`<tr><td><input data-k="name" value="${esc(r.name||'')}"></td><td><input data-k="value" value="${r.value??''}"></td><td><button type="button" class="sm ghost" data-del>✕</button></td></tr>`:`<tr><td><input data-k="label" value="${esc(r.label||'')}"></td><td><input data-k="prior" value="${r.prior??''}"></td><td><input data-k="current" value="${r.current??''}"></td><td><button type="button" class="sm ghost" data-del>✕</button></td></tr>`).join('')}</tbody></table></div>
