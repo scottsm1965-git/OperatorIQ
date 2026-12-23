@@ -77,6 +77,11 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .lrow:last-child{border-bottom:0}.lrow:hover{background:var(--soft)}.lrow:focus-visible{outline:3px solid var(--brick);outline-offset:-3px}
 .lrow span{color:var(--brick);font-weight:600}.lrow b{font-size:15px}.lrow.zero b{color:var(--mute);font-weight:400}.lrow.hot b{color:var(--brick)}
 .lrow.tot{border-bottom:2px solid var(--ink)}.lrow.mrow{justify-content:flex-start;gap:10px}.lrow.mrow span{color:var(--ink);font-weight:700;flex:none}.lrow.mrow small{color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lrow.on{background:var(--soft);box-shadow:inset 4px 0 0 var(--brick)}.lrow.more span{color:var(--brick)}.lbox .lrow span,.lbox .lrow b,.lbox .lrow small,.lbox .lrow.zero b,.lbox .lrow.hot b,.lbox .lrow.more span{color:var(--ink)}.lbox .lrow span,.lbox .lrow b,.lbox .lrow small{font-size:12px}.lrow.sub span{padding-left:14px}
+.dash.home{grid-template-columns:270px minmax(0,1fr)}.dash.home.solo{grid-template-columns:minmax(0,1fr)}
+.acard{box-sizing:border-box;width:270px;height:180px;border:1px solid var(--rule);border-top:3px solid var(--ink);border-radius:6px;background:var(--panel);margin-top:8px;overflow:hidden}
+.acard>*{padding:0 12px;height:44px;display:flex!important;align-items:center;font-size:13px}.acard>*:last-child{border-bottom:0}
+.ptiles{grid-template-columns:repeat(auto-fill,180px)!important}.ptile{width:180px;height:180px;aspect-ratio:auto!important}
+@media(max-width:760px){.dash.home{grid-template-columns:minmax(0,1fr)}}
 .plist{border-top:2px solid var(--ink);margin-top:8px}
 .plist .pi{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--rule)}
 .plist .pi>button[data-dash]{all:unset;cursor:pointer;flex:1;padding:7px 8px;display:block}
@@ -296,8 +301,8 @@ function renderHome(app){
   <dl><div><dt>Meetings</dt><dd>${n(x,'meetings')}</dd></div><div><dt>Files</dt><dd>${n(x,'files')}</dd></div><div><dt>Open items</dt><dd class="${open>0?'hot':''}">${open}</dd></div></dl></button>`};
  const empty=`<p class="muted">${S.projLoaded?(S.admin?'No projects yet. Use New project to add one.':'No projects have been shared with you yet. Ask the app’s owner to give you access.'):esc(S.loadNote||'Loading…')}</p>`;
  app.innerHTML=`<h1>Dashboard</h1>
- <div class="dash ${S.admin||HOSTED?'':'solo'}">${S.admin?`<aside><h3>Admin</h3><nav class="admnav" aria-label="Admin"><button id="newpb">New project</button><a href="#users">Users</a>${HOSTED?'<button id="chpw">Change password</button>':''}</nav></aside>`:HOSTED?`<aside><h3>Account</h3><nav class="admnav" aria-label="Account"><button id="chpw">Change password</button></nav></aside>`:''}
- <section aria-label="Projects"><div class="row" style="justify-content:space-between"><h3>Projects</h3><button class="sm ghost" id="refresh">Refresh</button></div>
+ <div class="dash home ${S.admin||HOSTED?'':'solo'}">${S.admin?`<aside><div class="row" style="height:28px"><h3 style="margin:0">Admin</h3></div><nav class="admnav acard" aria-label="Admin"><button id="newpb">New project</button><a href="#users">Users</a>${HOSTED?'<button id="chpw">Change password</button>':''}</nav></aside>`:HOSTED?`<aside><div class="row" style="height:28px"><h3 style="margin:0">Account</h3></div><nav class="admnav acard" aria-label="Account"><button id="chpw">Change password</button></nav></aside>`:''}
+ <section aria-label="Projects"><div class="row" style="justify-content:space-between;height:28px"><h3>Projects</h3><button class="sm ghost" id="refresh">Refresh</button></div>
   ${ps.length?`<div class="ptiles">${ps.map(tile).join('')}</div>`:empty}
  </section></div>`;
  if($('#newpb'))$('#newpb').onclick=projectDialog;$('#refresh').onclick=()=>loadStats(true);if($('#chpw'))$('#chpw').onclick=()=>HOSTED.changePassword();
