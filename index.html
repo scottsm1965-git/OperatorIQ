@@ -62,6 +62,16 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .bar{height:6px;background:var(--soft);border-radius:3px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--brick)}
 .dash{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:18px;margin-top:12px}
 @media(max-width:760px){.dash{grid-template-columns:minmax(0,1fr)}}
+.dash.solo{grid-template-columns:minmax(0,1fr)}
+.admnav{border-top:2px solid var(--ink);margin-top:8px;display:flex;flex-direction:column}
+.admnav>*{all:unset;cursor:pointer;padding:8px;border-bottom:1px solid var(--rule);font-weight:600}
+.admnav>*:hover{background:var(--panel);box-shadow:inset 4px 0 0 var(--brick)}.admnav>*:focus-visible{outline:3px solid var(--brick)}
+.ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:8px}
+.ptile{all:unset;box-sizing:border-box;cursor:pointer;aspect-ratio:1/1;border:1px solid var(--rule);border-top:3px solid var(--brick);border-radius:6px;background:var(--panel);padding:12px;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.ptile:hover{border-color:var(--ink);border-top-color:var(--brick)}.ptile:focus-visible{outline:3px solid var(--brick)}
+.ptile b{font-size:15px;line-height:1.25}.ptile small{color:var(--mute);font-size:12px}
+.ptile dl{margin:auto 0 0;display:grid;gap:2px}.ptile dl div{display:flex;justify-content:space-between;font-size:12px}
+.ptile dt{color:var(--mute)}.ptile dd{margin:0;font-weight:700}.ptile dd.hot{color:var(--brick)}
 .plist{border-top:2px solid var(--ink);margin-top:8px}
 .plist .pi{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--rule)}
 .plist .pi>button[data-dash]{all:unset;cursor:pointer;flex:1;padding:7px 8px;display:block}
@@ -273,31 +283,18 @@ async function summaryBox(p,inSettings){const box=$('#sumbox');if(!box||!p)retur
  else{const v=$('#sum-view');if(html.trim()){v.innerHTML=html;v.querySelectorAll('a').forEach(x=>{x.target='_blank';x.rel='noopener'})}else v.innerHTML='<p class="muted">No summary yet. Add one in this project\'s Settings.</p>'}}
 function renderHome(app){
  const ps=S.projects.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
- if(S.dash!=='all'&&!ps.some(p=>p.id===S.dash))S.dash='all';
- const sel=S.dash==='all'?ps:ps.filter(p=>p.id===S.dash);
- const st=sel.map(p=>S.stats[p.id]).filter(x=>x&&!x.err);const ready=st.length===sel.length;
- const sum=f=>st.reduce((n,x)=>n+f(x),0);
- const meetings=sum(x=>x.meetings),files=sum(x=>x.files),total=sum(x=>x.actions.length),open=sum(x=>x.actions.filter(s=>s==='Active').length),done=sum(x=>x.actions.filter(s=>s==='Done').length),notdone=sum(x=>x.actions.filter(s=>s==='Closed').length);
- const v=n=>ready?n:'…';
- const tiles=[['t-m','Total meetings',v(meetings),''],['t-f','Total files uploaded',v(files),''],['t-a','Total action items',v(total),''],['t-o','Open action items',v(open),'',open>0],['t-c','Closed action items',v(done+notdone),ready?`${done} done · ${notdone} no action`:'']];
- const list=`<div class="pi all ${S.dash==='all'?'on':''}"><button data-dash="all" aria-pressed="${S.dash==='all'}"><b>ALL PROJECTS</b><small>${ps.length} project${ps.length===1?'':'s'}</small></button></div>`+ps.map(p=>`<div class="pi ${S.dash===p.id?'on':''}"><button data-dash="${esc(p.id)}" aria-pressed="${S.dash===p.id}"><b>${esc(p.name)}</b><small>${esc(p.kind||'')} · ${esc((p.cadence||'').toLowerCase())}</small></button><button class="sm" data-open="${esc(p.id)}" aria-label="Open ${esc(p.name)}" style="margin-right:6px">Open</button></div>`).join('');
- const by=S.dash==='all'&&ps.length>1&&ready?`<h3 style="margin-top:18px">By project</h3><div class="scroll"><table class="stack" style="margin-top:6px"><thead><tr><th>Project</th><th class="c">Meetings</th><th class="c">Files</th><th class="c">Action items</th><th class="c">Open</th><th class="c">Closed</th></tr></thead><tbody>${ps.map(p=>{const x=S.stats[p.id];if(!x||x.err)return'';const o=x.actions.filter(s=>s==='Active').length;return`<tr class="click" data-go="p-${esc(p.id)}"><td><b>${esc(p.name)}</b></td><td class="c">${x.meetings}</td><td class="c">${x.files}</td><td class="c">${x.actions.length}</td><td class="c">${o}</td><td class="c">${x.actions.length-o}</td></tr>`}).join('')}</tbody></table></div>`:'';
+ const n=(x,k)=>x&&!x.err?x[k]:'…';
+ const tile=p=>{const x=S.stats[p.id];const open=x&&!x.err?x.actions.filter(s=>s==='Active').length:'…';
+  return`<button class="ptile" data-open="${esc(p.id)}" aria-label="Open ${esc(p.name)}"><b>${esc(p.name)}</b><small>${esc(p.kind||'')}${p.cadence?' · '+esc(p.cadence.toLowerCase()):''}</small>
+  <dl><div><dt>Meetings</dt><dd>${n(x,'meetings')}</dd></div><div><dt>Files</dt><dd>${n(x,'files')}</dd></div><div><dt>Open items</dt><dd class="${open>0?'hot':''}">${open}</dd></div></dl></button>`};
+ const empty=`<p class="muted">${S.projLoaded?(S.admin?'No projects yet. Use New project to add one.':'No projects have been shared with you yet. Ask the app’s owner to give you access.'):esc(S.loadNote||'Loading…')}</p>`;
  app.innerHTML=`<h1>Dashboard</h1>
- <div class="dash"><aside><div class="row" style="justify-content:space-between"><h3>Projects</h3>${S.admin?'<div class="row"><a class="btn sm" href="#users">Users</a><button class="sm pri" id="newpb">New project</button></div>':''}</div>
-  <nav class="plist" aria-label="Projects">${list||`<p class="muted" style="padding:8px">${S.projLoaded?(S.admin?'No projects yet.':'No projects have been shared with you yet. Ask the app’s owner to give you access.'):esc(S.loadNote||'Loading…')}</p>`}</nav></aside>
- <section aria-label="Dashboard summary"><div class="row" style="justify-content:space-between"><h3>Dashboard summary · ${S.dash==='all'?'All projects':esc(ps.find(p=>p.id===S.dash)?.name||'')}</h3><button class="sm ghost" id="refresh">Refresh</button></div>
-  ${ps.length?`<div class="dtop"><button class="tile" data-tile="t-m"><span>Total meetings</span><b>${v(meetings)}</b></button><button class="tile" data-tile="t-f"><span>Total files uploaded</span><b>${v(files)}</b></button>${actionTree(v(total),v(open),v(done),v(notdone),(c,f)=>`data-tile="${c}"`)}</div>${S.dash!=='all'?'<div id="sumbox"></div>':''}${by}`:`<div class="panel empty">Create a project to start tracking meetings.</div>`}
+ <div class="dash ${S.admin?'':'solo'}">${S.admin?`<aside><h3>Admin</h3><nav class="admnav" aria-label="Admin"><button id="newpb">New project</button><a href="#users">Users</a></nav></aside>`:''}
+ <section aria-label="Projects"><div class="row" style="justify-content:space-between"><h3>Projects</h3><button class="sm ghost" id="refresh">Refresh</button></div>
+  ${ps.length?`<div class="ptiles">${ps.map(tile).join('')}</div>`:empty}
  </section></div>`;
  if($('#newpb'))$('#newpb').onclick=projectDialog;$('#refresh').onclick=()=>loadStats(true);
- if($('#sumbox'))summaryBox(ps.find(p=>p.id===S.dash));
- app.querySelectorAll('[data-dash]').forEach(b=>b.onclick=()=>{S.dash=b.dataset.dash;render()});
- app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{location.hash='p-'+b.dataset.open});
- app.querySelectorAll('[data-tile]').forEach(b=>b.onclick=()=>{
-  if(S.dash==='all'){const d=$('#dlg');d.innerHTML=`<h2>Please select a Project first</h2><p class="muted">Pick a project from the list on the left, then click a tile.</p><div class="row"><button class="pri" id="sel-ok">OK</button></div>`;d.showModal();$('#sel-ok').onclick=()=>d.close();return}
-  const id=S.dash,t=b.dataset.tile;
-  S.actFilter={'t-a':'All','t-o':'Active','t-d':'Done','t-n':'Closed'}[t]||S.actFilter;
-  location.hash='p-'+id+({'t-m':'','t-f':'-files'}[t]??'-actions')});
- app.querySelectorAll('[data-go]').forEach(r=>r.onclick=()=>location.hash=r.dataset.go)}
+ app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{location.hash='p-'+b.dataset.open})}
 
 /* ---------- meetings view ---------- */
 function renderMeetings(app,p){
