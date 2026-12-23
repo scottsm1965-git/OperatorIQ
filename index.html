@@ -118,7 +118,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .tabs button{border:0;border-radius:4px 4px 0 0;background:transparent}
 .tabs button.on{background:var(--ink);color:var(--bg)}
 .fbtns{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;border-bottom:0;max-width:900px}.fbtns button{border:1.5px solid var(--ink);border-radius:6px;background:var(--panel);text-align:center;justify-content:center;padding:7px 6px;white-space:normal;line-height:1.2}.fbtns button.on{background:var(--ink);color:var(--bg)}@media(max-width:640px){.fbtns{grid-template-columns:repeat(2,minmax(0,1fr))}}
-[hidden]{display:none!important}body.ro .w,body.ro #newpb,body.ro #addm,body.ro #editm,body.ro #delm,body.ro #gensum,body.ro #applyp,body.ro #skipp,body.ro #addf,body.ro #fd-add,body.ro #savenote,body.ro #note,body.ro #newa,body.ro #addma,body.ro #delp,body.ro [data-del],body.ro [data-note],body.ro [data-dela],body.ro a[href$="-settings"]{display:none!important}.utbl td,.utbl th{text-align:center}.utbl td:first-child,.utbl th:first-child{text-align:left}.uhits{display:grid;gap:4px;margin-top:6px}.uhits button{justify-content:flex-start}.sumbox{margin-top:14px;border:1.5px solid var(--ink);border-radius:8px;padding:10px 12px;max-width:1000px}.rtb{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 6px;padding-bottom:6px;border-bottom:1px solid var(--rule)}.rtb button{min-width:32px}.rte{min-height:140px;border:1px solid var(--rule);border-radius:6px;padding:8px 10px;background:var(--panel);outline:none}.rte:focus{border-color:var(--ink)}.rte,.rte-view{margin-top:6px;line-height:1.5}.rte h3,.rte-view h3{font-size:14px;margin:8px 0 4px}.rte p,.rte-view p{margin:0 0 6px}.rte ul,.rte ol,.rte-view ul,.rte-view ol{margin:4px 0 6px;padding-left:22px}.rte-view a,.rte a{color:var(--brick)}
+[hidden]{display:none!important}body.ro:not(.pa) .wa,body.ro:not(.pa) #applyp,body.ro:not(.pa) #newa,body.ro:not(.pa) #addma,body.ro:not(.pn) [data-note],body.ro:not(.pn) #note,body.ro:not(.pn) #savenote{display:none!important}body.ro .w,body.ro #newpb,body.ro #addm,body.ro #editm,body.ro #delm,body.ro #gensum,body.ro #addf,body.ro #fd-add,body.ro #delp,body.ro [data-del],body.ro [data-dela],body.ro a[href$="-settings"]{display:none!important}.utbl td,.utbl th{text-align:center}.utbl td:first-child,.utbl th:first-child{text-align:left}.uhits{display:grid;gap:4px;margin-top:6px}.uhits button{justify-content:flex-start}.sumbox{margin-top:14px;border:1.5px solid var(--ink);border-radius:8px;padding:10px 12px;max-width:1000px}.rtb{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 6px;padding-bottom:6px;border-bottom:1px solid var(--rule)}.rtb button{min-width:32px}.rte{min-height:140px;border:1px solid var(--rule);border-radius:6px;padding:8px 10px;background:var(--panel);outline:none}.rte:focus{border-color:var(--ink)}.rte,.rte-view{margin-top:6px;line-height:1.5}.rte h3,.rte-view h3{font-size:14px;margin:8px 0 4px}.rte p,.rte-view p{margin:0 0 6px}.rte ul,.rte ol,.rte-view ul,.rte-view ol{margin:4px 0 6px;padding-left:22px}.rte-view a,.rte a{color:var(--brick)}
 th.c,td.c{text-align:center}@media(max-width:600px){td.c{text-align:start}}.psum{margin:4px 0 10px;max-width:900px;white-space:pre-wrap;color:var(--mute)}
 dialog.wide{max-width:min(1200px,96vw)}.vbody{margin-top:10px;max-height:78vh;overflow:auto;background:var(--bg);border-radius:6px;padding:8px}.vpage{display:block;width:100%;height:auto;margin:0 auto 10px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}.sheet table{border-collapse:collapse;font-size:12px;background:#fff;color:#111}.sheet td{border:1px solid #d0d0d0;padding:2px 6px;white-space:nowrap}.docx-host{background:#fff;color:#111}a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit;border:1px solid var(--ink);border-radius:6px;padding:4px 10px;font-weight:600}
 dialog{border:1px solid var(--rule);border-radius:8px;background:var(--panel);color:var(--ink);max-width:min(720px,94vw);width:100%;padding:16px}
@@ -157,7 +157,7 @@ const KIND_PLURAL={change:'Changes',risk:'Risks',opportunity:'Opportunities',dec
 /* ---------- state ---------- */
 const S={projects:[],projLoaded:false,pid:null,view:'meetings',mid:null,meetings:[],docs:[],actions:[],subs:[],jobs:{},actFilter:'Active',propEdits:{},dash:'all',stats:{},statsAt:0,dbOk:true,editingNarr:false};
 let db=null,sample=null,assets=null,limits=null,user=null;
-Object.assign(S,{admin:false,ro:true,me:null,allowed:{},allProjects:[],access:{},visitors:{},prof:{}});
+Object.assign(S,{perms:{actions:false,notes:false},admin:false,ro:true,me:null,allowed:{},allProjects:[],access:{},visitors:{},prof:{}});
 
 /* ---------- library loading (lazy) ---------- */
 const LIBS={
@@ -362,9 +362,9 @@ function proposalsBlock(pr,m){
   <td><input data-pf="owner" value="${esc(e.owner??n.owner??'')}" aria-label="Owner" placeholder="Owner" style="min-width:100px"></td>
   <td>${statusChecks({status:e.st||'Active'})}</td><td><span class="muted">—</span></td></tr>`}).join('');
  if(!nws)return'';
- return`<div class="sec panel w" style="background:var(--soft)"><h3>Suggested new action items</h3><p class="muted" style="margin:4px 0 8px">Tick a status and set the owner for each, then save. Open items carry forward to later meetings until closed.</p>
+ return`<div class="sec panel wa" style="background:var(--soft)"><h3>Suggested new action items</h3><p class="muted" style="margin:4px 0 8px">Tick a status and set the owner for each, then save. Open items carry forward to later meetings until closed.</p>
  <div class="scroll"><table class="stack atbl"><colgroup><col style="width:46%"><col style="width:20%"><col style="width:20%"><col style="width:14%"></colgroup><thead><tr><th>Action</th><th>Owner</th><th>Status</th><th>Date updated</th></tr></thead><tbody>${nws}</tbody></table></div>
- <div class="row" style="margin-top:10px"><button class="sm pri" id="applyp">Save action items</button><button class="sm ghost" id="skipp">Dismiss all</button></div></div>`}
+ <div class="row" style="margin-top:10px"><button class="sm pri" id="applyp">Save action items</button></div></div>`}
 function meetingActions(m){
  const hints={};(m.summary?.proposals?.actionUpdates||[]).forEach(u=>hints[u.id]=u);
  const md=m.date||'';
@@ -395,7 +395,7 @@ function bindMeeting(m){
    await patch(path,{status:st,dateUpdated:d,closedMeetingId:st==='Active'?'':m.id,notes:((a().notes?a().notes+'\n':'')+d+': '+STATUS_LABEL[st]+' at '+m.date+' meeting').slice(0,4000)}).catch(err=>toast('Could not save: '+(err.code||err.message)))})});
  $('#addma').onsubmit=async e=>{e.preventDefault();const t=$('#ma-text').value.trim();if(!t)return;const o=$('#ma-owner').value.trim();$('#ma-text').value='';$('#ma-owner').value='';const d=today();
   await put(P.actions(pid)+'/'+uid(),{text:t,owner:o,status:'Active',dateAdded:m.date||d,dateUpdated:d,notes:'',meetingId:m.id}).catch(err=>toast('Could not save: '+(err.code||err.message)))};
- const sk=$('#skipp');if(sk)sk.onclick=()=>patch(P.meetings(pid)+'/'+m.id,{summary:{proposals:{applied:true}}})}
+ }
 
 function meetingDialog(m){
  const edit=m&&m.id;const d=$('#dlg');
@@ -426,7 +426,7 @@ async function deleteDoc(d){const pid=S.pid;const snap=await db.collection(P.pag
 /* ---------- file reading ---------- */
 const ext=n=>(n.split('.').pop()||'').toLowerCase();
 const queue=[];let running=false;
-function addFiles(files,m,kind){if(!S.admin)return;
+function addFiles(files,m,kind){if(!S.admin&&!(kind==='note'&&S.perms.notes))return;
  if(!sample){toast('Claude is not available in this view, so files cannot be read.');return}
  for(const f of files){const e=ext(f.name);
   if(e==='ppt'){toast(f.name+': save old .ppt files as .pptx or PDF first.',6000);continue}
@@ -660,29 +660,33 @@ function renderFiles(app,p){
 
 /* ---------- users & access ---------- */
 function applyAccess(){S.projects=S.admin?S.allProjects:S.allProjects.filter(p=>S.allowed[p.id]);if(S.pid&&!S.projects.some(p=>p.id===S.pid)&&S.projLoaded&&(S.admin||S.accLoaded)){location.hash=''}}
+const permsOf=uid=>{const p=S.access[uid]?.perms||{};return{actions:p.actions!==false,notes:p.notes!==false}};
+async function setPerm(uid,k,on){const pm=permsOf(uid);pm[k]=on;try{await db.doc('access/'+uid).set({projects:{...(S.access[uid]?.projects||{})},perms:pm,role:'member',updatedAt:new Date().toISOString()})}catch(err){toast('Could not save: '+(err.code||err.message))}}
 async function setAccess(uid,pid,on){const cur={...(S.access[uid]?.projects||{})};if(on)cur[pid]='view';else delete cur[pid];
- try{await db.doc('access/'+uid).set({projects:cur,role:'viewer',updatedAt:new Date().toISOString()})}catch(err){toast('Could not save: '+(err.code||err.message))}}
+ try{await db.doc('access/'+uid).set({projects:cur,perms:permsOf(uid),role:'member',updatedAt:new Date().toISOString()})}catch(err){toast('Could not save: '+(err.code||err.message))}}
 async function renderUsers(app){
  const ps=S.allProjects.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
  const ids=[...new Set([...Object.keys(S.access),...Object.keys(S.visitors)])].filter(id=>id!==S.me);
  if(user&&ids.length){const pr=await user.profiles(ids);let ch=false;for(const id of ids){if(S.prof[id]?.name!==pr[id]?.name)ch=true;S.prof[id]=pr[id]}if(ch&&S.view==='users'&&!S.pid){}}
  const nm=id=>S.prof[id]?.name||'Unnamed person';
  const rows=ids.sort((a,b)=>nm(a).localeCompare(nm(b))).map(id=>{const a=S.access[id]?.projects||{};const v=S.visitors[id];
-  return`<tr data-uid="${esc(id)}"><td><b class="uname"></b>${S.prof[id]?.email?`<br><small class="muted uemail"></small>`:''}</td><td>${v?.lastSeen?fmtDate(v.lastSeen):'<span class="muted">Not yet</span>'}</td>${ps.map(p=>`<td><input type="checkbox" data-acc="${esc(p.id)}" ${a[p.id]?'checked':''} aria-label="${esc(p.name)}"></td>`).join('')}<td><button class="sm ghost" data-rm>Remove</button></td></tr>`}).join('');
- app.innerHTML=`<div class="mp"><h1>Users</h1><p class="lede">You’re the admin and can see and change everything. Everyone else can only view the projects you tick here. New people start with no projects.</p>
- <div class="panel" style="max-width:900px;margin-top:12px"><h3>How to add someone</h3><ol style="margin:6px 0 0;padding-left:20px"><li>On OperatorIQ’s claude.ai page, click <b>Share</b> and invite them. If it offers “Can contribute”, pick that, so the app can list them. They still can’t change anything here.</li><li>They open OperatorIQ once, signed in to their own Claude account. There’s no separate password.</li><li>They then appear below. Tick the projects they may view.</li></ol>
+  return`<tr data-uid="${esc(id)}"><td><b class="uname"></b>${S.prof[id]?.email?`<br><small class="muted uemail"></small>`:''}</td><td>${v?.lastSeen?fmtDate(v.lastSeen):'<span class="muted">Not yet</span>'}</td><td><input type="checkbox" data-perm="actions" ${permsOf(id).actions?'checked':''} aria-label="Edit action items"></td><td><input type="checkbox" data-perm="notes" ${permsOf(id).notes?'checked':''} aria-label="Add notes"></td>${ps.map(p=>`<td><input type="checkbox" data-acc="${esc(p.id)}" ${a[p.id]?'checked':''} aria-label="${esc(p.name)}"></td>`).join('')}<td><button class="sm ghost" data-rm>Remove</button></td></tr>`}).join('');
+ app.innerHTML=`<div class="mp"><h1>Users</h1><p class="lede">You’re the admin and can see and change everything. Everyone else sees only the projects you tick here. By default they can also edit action items (owner, status, adding and saving) and add notes; untick either to make someone view-only. New people start with no projects.</p>
+ <div class="panel" style="max-width:900px;margin-top:12px"><h3>How to add someone</h3><ol style="margin:6px 0 0;padding-left:20px"><li>On OperatorIQ’s claude.ai page, click <b>Share</b> and invite them with <b>Can contribute</b> access. That lets the app list them and save their action item edits and notes. Everything else stays locked.</li><li>They open OperatorIQ once, signed in to their own Claude account. There’s no separate password.</li><li>They then appear below. Tick the projects they may view.</li></ol>
  <label style="margin-top:12px">Or find someone in your organization<input id="usr-q" data-free="1" placeholder="Name or email" autocomplete="off"></label><div class="uhits" id="usr-hits"></div></div>
  <h3 style="margin-top:18px">People</h3>
- ${ids.length?`<div class="scroll"><table class="utbl" style="margin-top:6px"><thead><tr><th>Person</th><th>Last opened</th>${ps.map(p=>`<th>${esc(p.name)}</th>`).join('')}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="muted">No one yet. Share OperatorIQ with someone, and they’ll appear here after they open it.</p>'}</div>`;
+ ${ids.length?`<div class="scroll"><table class="utbl" style="margin-top:6px"><thead><tr><th>Person</th><th>Last opened</th><th>Edit action items</th><th>Add notes</th>${ps.map(p=>`<th>View: ${esc(p.name)}</th>`).join('')}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="muted">No one yet. Share OperatorIQ with someone, and they’ll appear here after they open it.</p>'}</div>`;
  app.querySelectorAll('tr[data-uid]').forEach(tr=>{const id=tr.dataset.uid;tr.querySelector('.uname').textContent=nm(id);const em=tr.querySelector('.uemail');if(em)em.textContent=S.prof[id].email;
   tr.querySelectorAll('[data-acc]').forEach(c=>c.onchange=()=>setAccess(id,c.dataset.acc,c.checked));
+  tr.querySelectorAll('[data-perm]').forEach(c=>c.onchange=()=>setPerm(id,c.dataset.perm,c.checked));
   tr.querySelector('[data-rm]').onclick=()=>confirmDlg('Remove '+nm(id)+'?','They’ll lose access to every project. If they open OperatorIQ again they’ll show up here with no projects.',async()=>{await db.doc('access/'+id).delete().catch(()=>{});await db.doc('visitors/'+id).delete().catch(()=>{})})});
  const q=$('#usr-q'),hits=$('#usr-hits');
- const show=list=>{hits.innerHTML='';list.filter(h=>h.id!==S.me).forEach(h=>{const b=document.createElement('button');b.className='sm ghost';b.textContent=(h.name||'Someone')+(h.email?' · '+h.email:'')+(S.access[h.id]?' (added)':'');b.onclick=async()=>{if(!S.access[h.id])await db.doc('access/'+h.id).set({projects:{},role:'viewer',updatedAt:new Date().toISOString()});S.prof[h.id]=h;q.value='';hits.innerHTML='';toast('Added. Now tick the projects they can view.')};hits.append(b)});
+ const show=list=>{hits.innerHTML='';list.filter(h=>h.id!==S.me).forEach(h=>{const b=document.createElement('button');b.className='sm ghost';b.textContent=(h.name||'Someone')+(h.email?' · '+h.email:'')+(S.access[h.id]?' (added)':'');b.onclick=async()=>{if(!S.access[h.id])await db.doc('access/'+h.id).set({projects:{},perms:{actions:true,notes:true},role:'member',updatedAt:new Date().toISOString()});S.prof[h.id]=h;q.value='';hits.innerHTML='';toast('Added. Now tick the projects they can view.')};hits.append(b)});
   if(!list.length&&q.value.trim())hits.innerHTML='<p class="muted" style="margin:0">No one found. Use Share on claude.ai instead.</p>'};
  if(user){q.onfocus=async()=>{if(!q.value)show(await user.search(''))};q.oninput=async()=>show(await user.search(q.value))}
  else q.disabled=true}
-function lockdown(root){if(!S.ro||!root)return;root.querySelectorAll('input,select,textarea,[contenteditable]').forEach(e=>{if(e.dataset.free)return;if(e.isContentEditable)e.contentEditable='false';else if(!e.disabled)e.disabled=true})}
+const PA_SEL='[data-st],[data-pf="owner"],[data-k="owner"],#addma *,#newa *',PN_SEL='#note,#nf *';
+function lockdown(root){if(!S.ro||!root)return;root.querySelectorAll('input,select,textarea,[contenteditable]').forEach(e=>{if(e.dataset.free)return;if((S.perms.actions&&e.matches(PA_SEL))||(S.perms.notes&&e.matches(PN_SEL)))return;if(e.isContentEditable)e.contentEditable='false';else if(!e.disabled)e.disabled=true})}
 new MutationObserver(()=>{lockdown($('#app'));lockdown($('#dlg'))}).observe(document.body,{childList:true,subtree:true});
 
 /* ---------- settings ---------- */
@@ -710,7 +714,7 @@ $('#dlg').addEventListener('close',()=>{S.filesDlg=null;$('#dlg').classList.remo
  S.admin=!!(user&&((await user.isOwner())||(await user.canEdit())));S.ro=!S.admin;document.body.classList.toggle('ro',S.ro);S.me=user?await user.id():null;
  if(S.admin){db.collection('access').onSnapshot(sn=>{S.access={};sn.docs.forEach(d=>S.access[d.id]=d.data());if(S.view==='users')render()},()=>{});
   db.collection('visitors').onSnapshot(sn=>{S.visitors={};sn.docs.forEach(d=>S.visitors[d.id]=d.data());if(S.view==='users')render()},()=>{})}
- else if(S.me){const ar=db.doc('access/'+S.me),onAcc=sn=>{S.allowed=(sn.exists&&sn.data().projects)||{};S.accLoaded=true;applyAccess();if(!S.pid)loadStats(true);render()},accErr=()=>{S.accLoaded=true;render()};
+ else if(S.me){const ar=db.doc('access/'+S.me),onAcc=sn=>{S.allowed=(sn.exists&&sn.data().projects)||{};const pm=(sn.exists&&sn.data().perms)||{};S.perms={actions:pm.actions!==false,notes:pm.notes!==false};document.body.classList.toggle('pa',S.perms.actions);document.body.classList.toggle('pn',S.perms.notes);S.accLoaded=true;applyAccess();if(!S.pid)loadStats(true);render()},accErr=()=>{S.accLoaded=true;render()};
   if(typeof ar.onSnapshot==='function')ar.onSnapshot(onAcc,accErr);else ar.get().then(onAcc,accErr);
   db.doc('visitors/'+S.me).set({lastSeen:today()}).catch(()=>{})}
  db.collection('projects').onSnapshot(snap=>{S.allProjects=snap.docs.map(d=>({id:d.id,...d.data()}));if(!snap.metadata.fromCache){S.projLoaded=true;clearTimeout(t);S.loadNote='';if(!S.pid)loadStats()}applyAccess();render()},e=>{clearTimeout(t);S.projLoaded=true;S.loadNote='Could not load projects ('+e.code+').';render()});
