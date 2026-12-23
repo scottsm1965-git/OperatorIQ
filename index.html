@@ -467,6 +467,14 @@ async function processFile({id,file,pid,project}){
 
 /* originals of non-PDF files are kept in db in chunks, so View can show the real file */
 const CHUNK=180000,ORIG_MAX=12e6;
+function attachOriginal(d){if(!d)return;const pid=S.pid;const inp=document.createElement('input');inp.type='file';inp.accept='.'+ext(d.name);
+ inp.onchange=async()=>{const f=inp.files[0];if(!f)return;if(ext(f.name)!==ext(d.name)){toast('Pick the same kind of file ('+ext(d.name)+').');return}
+  const path=P.docs(pid)+'/'+d.id;toast('Attaching '+f.name+'…');
+  try{if(/^(pdf|png|jpe?g|webp)$/.test(ext(f.name))){if(!assets)throw new Error('File storage is not available');const a=HOSTED?await assets.upload(f,{project:pid}):await assets.upload(f);await patch(path,{assetId:a.id})}
+   else await keepOriginal(f,pid,d.id,path);
+   toast('Attached. View now shows the original.')}catch(err){toast('Could not attach: '+(err.message||err),6000)}};
+ inp.click()}
+
 async function keepOriginal(file,pid,id,path){if(file.size>ORIG_MAX)return;try{
  const u=new Uint8Array(await file.arrayBuffer());let n=0;
  for(let i=0;i<u.length;i+=CHUNK,n++){let b='';const c=u.subarray(i,i+CHUNK);for(let k=0;k<c.length;k+=8192)b+=String.fromCharCode.apply(null,c.subarray(k,k+8192));
@@ -652,13 +660,14 @@ function renderFiles(app,p){
  const groups=ms.map(m=>[m,S.docs.filter(d=>d.meetingId===m.id).sort((a,b)=>(a.createdAt||'').localeCompare(b.createdAt||''))]);
  const loose=S.docs.filter(d=>!ms.some(m=>m.id===d.meetingId));if(loose.length)groups.push([null,loose]);
  const st=d=>d.status==='ready'?'<span class="s-Done">Read</span>':d.status==='error'?`<span class="err">${esc(d.error||'Failed')}</span>`:S.jobs[d.id]?'Reading…':'<span class="muted">Interrupted</span>';
- const row=d=>`<tr><td><b>${esc(d.name)}</b>${d.digest?.summary?`<br><small class="muted">${esc(d.digest.summary.slice(0,160))}${d.digest.summary.length>160?'…':''}</small>`:''}</td><td>${esc(d.digest?.docType||d.kind||'')}</td><td>${d.pageCount||''}</td><td>${st(d)}</td><td style="text-align:right"><button class="sm" data-view="${esc(d.id)}">View</button></td></tr>`;
+ const row=d=>`<tr><td><b>${esc(d.name)}</b>${d.digest?.summary?`<br><small class="muted">${esc(d.digest.summary.slice(0,160))}${d.digest.summary.length>160?'…':''}</small>`:''}</td><td>${esc(d.digest?.docType||d.kind||'')}</td><td>${d.pageCount||''}</td><td>${st(d)}</td><td style="text-align:right;white-space:nowrap">${S.admin&&!d.assetId&&!d.orig&&/^(pdf|png|jpe?g|webp|xlsx|xls|xlsm|csv|docx)$/.test(ext(d.name))?`<button class="sm ghost" data-orig="${esc(d.id)}" title="Attach the original so View shows the real file">Add original</button> `:''}<button class="sm" data-view="${esc(d.id)}">View</button></td></tr>`;
  const cg='<colgroup><col style="width:52%"><col style="width:18%"><col style="width:8%"><col style="width:12%"><col style="width:10%"></colgroup>';
  app.innerHTML=`<div class="mp"><h1>Files</h1><p class="lede">${esc(p.name)} · ${S.docs.length} file${S.docs.length===1?'':'s'} across ${S.meetings.length} meeting${S.meetings.length===1?'':'s'}, newest meeting first. Add files from a meeting's page.</p>
  ${S.docs.length?groups.map(([m,docs])=>`<section style="margin-top:16px"><div class="row" style="justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:4px"><h3 style="margin:0">${m?`${fmtDate(m.date)} · ${esc(m.title||'Meeting')}`:'No meeting'}</h3><span class="muted">${docs.length} file${docs.length===1?'':'s'}${m?` · <a href="#p-${esc(p.id)}" data-m="${esc(m.id)}">Go to meeting</a>`:''}</span></div>
   ${docs.length?`<div class="scroll"><table class="stack atbl">${cg}<thead><tr><th>File</th><th>Type</th><th>Pages</th><th>Status</th><th></th></tr></thead><tbody>${docs.map(row).join('')}</tbody></table></div>`:'<p class="muted" style="margin:6px 0">No files for this meeting.</p>'}</section>`).join(''):`<div class="panel empty" style="margin-top:12px">No files yet. Open a meeting and drop its packet in.</div>`}</div>`;
  app.querySelectorAll('[data-m]').forEach(a=>a.onclick=()=>{S.mid=a.dataset.m});
- app.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>viewFile(S.docs.find(d=>d.id===b.dataset.view)))}
+ app.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>viewFile(S.docs.find(d=>d.id===b.dataset.view)));
+ app.querySelectorAll('[data-orig]').forEach(b=>b.onclick=()=>attachOriginal(S.docs.find(d=>d.id===b.dataset.orig)))}
 
 /* ---------- users & access ---------- */
 function applyAccess(){S.projects=S.admin?S.allProjects:S.allProjects.filter(p=>S.allowed[p.id]);if(S.pid&&!S.projects.some(p=>p.id===S.pid)&&S.projLoaded&&(S.admin||S.accLoaded)){location.hash=''}}
