@@ -69,7 +69,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:8px}
 .ptile{all:unset;box-sizing:border-box;cursor:pointer;aspect-ratio:1/1;border:1px solid var(--rule);border-top:3px solid var(--brick);border-radius:6px;background:var(--panel);padding:12px;display:flex;flex-direction:column;gap:4px;overflow:hidden}
 .ptile:hover{border-color:var(--ink);border-top-color:var(--brick)}.ptile:focus-visible{outline:3px solid var(--brick)}
-.ptile b{font-size:15px;line-height:1.25}.ptile small{color:var(--mute);font-size:12px;flex:1;display:flex;align-items:center;text-align:left}.ptile.dragging{opacity:.4}.ptile{cursor:grab;touch-action:none;user-select:none}.ptile.dragging{cursor:grabbing;position:relative;z-index:2;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.ptile b{font-size:15px;line-height:1.25;height:2.5em;flex:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.ptile small{color:var(--mute);font-size:12px;flex:1;display:flex;align-items:center;text-align:left}.ptile.dragging{opacity:.4}.ptile{cursor:grab;touch-action:none;user-select:none}.ptile.dragging{cursor:grabbing;position:relative;z-index:2;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .ptile dl{margin:0;display:grid;gap:2px}.ptile dl div{display:flex;justify-content:space-between;font-size:12px}
 .ptile dt{color:var(--mute)}.ptile dd{margin:0;font-weight:700}.ptile dd.hot{color:var(--brick)}
 .plist{border-top:2px solid var(--ink);margin-top:8px}
