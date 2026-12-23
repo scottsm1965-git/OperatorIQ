@@ -501,7 +501,8 @@ async function viewFile(d){if(!d)return;S.filesDlg=null;const dl=$('#dlg');dl.cl
   if(d.assetId){body.innerHTML=`<img class="vpage" alt="${esc(d.name)}" src="${blobUrl}">`;return}
   if(!d.orig){msg(d.kind==='notes'||e==='txt'?'':'The original wasn’t kept for this file because it was added before the viewer existed. Remove it and add it again to see the original here, or click “Text Claude read”.');
    if(d.kind==='notes'||e==='txt'){const snap=await db.collection(P.pages(S.pid,d.id)).get();body.innerHTML=`<div class="prose"></div>`;body.firstChild.textContent=snap.docs.map(x=>x.data()).sort((a,b)=>a.n-b.n).map(p=>p.text).join('\n\n')}return}
-  const u=await loadOriginal(d);if(!u){msg('The original file could not be loaded. Click “Text Claude read” to see its contents.');return}
+  const u=await loadOriginal(d).catch(()=>null);if(!u){msg('The original file could not be loaded. Click “Text Claude read” to see its contents'+(S.admin?', or add the original again:':'.'));
+   if(S.admin){const b=document.createElement('button');b.className='sm';b.textContent='Add original';b.style.marginTop='8px';b.onclick=()=>{dl.close();attachOriginal(d)};body.append(b)}return}
   if(/^(xlsx|xls|xlsm|csv)$/.test(e)){const X=await lib('xlsx');const wb=X.read(u,{type:'array',cellStyles:true});
    body.innerHTML=`<div class="tabs" id="vtabs">${wb.SheetNames.map((n,i)=>`<button data-sh="${i}" class="${i?'':'on'}">${esc(n)}</button>`).join('')}</div><div class="scroll sheet" id="vsheet"></div>`;
    const show=i=>{$('#vsheet').innerHTML=X.utils.sheet_to_html(wb.Sheets[wb.SheetNames[i]],{header:'',footer:''});body.querySelectorAll('[data-sh]').forEach(b=>b.classList.toggle('on',+b.dataset.sh===i))};
