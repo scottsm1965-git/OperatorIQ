@@ -69,8 +69,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:8px}
 .ptile{all:unset;box-sizing:border-box;cursor:pointer;aspect-ratio:1/1;border:1px solid var(--rule);border-top:3px solid var(--brick);border-radius:6px;background:var(--panel);padding:12px;display:flex;flex-direction:column;gap:4px;overflow:hidden}
 .ptile:hover{border-color:var(--ink);border-top-color:var(--brick)}.ptile:focus-visible{outline:3px solid var(--brick)}
-.ptile b{font-size:15px;line-height:1.25}.ptile small{color:var(--mute);font-size:12px}
-.ptile dl{margin:auto 0 0;display:grid;gap:2px}.ptile dl div{display:flex;justify-content:space-between;font-size:12px}
+.ptile b{font-size:15px;line-height:1.25}.ptile small{color:var(--mute);font-size:12px;flex:1;display:flex;align-items:center;text-align:left}.ptile.dragging{opacity:.4}.ptile[draggable]{cursor:grab}
+.ptile dl{margin:0;display:grid;gap:2px}.ptile dl div{display:flex;justify-content:space-between;font-size:12px}
 .ptile dt{color:var(--mute)}.ptile dd{margin:0;font-weight:700}.ptile dd.hot{color:var(--brick)}
 .plist{border-top:2px solid var(--ink);margin-top:8px}
 .plist .pi{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--rule)}
@@ -282,10 +282,12 @@ async function summaryBox(p,inSettings){const box=$('#sumbox');if(!box||!p)retur
   $('#sum-save').onclick=async()=>{const h=await cleanHtml(a.innerHTML);const empty=!a.textContent.trim();try{await patch(P.proj(p.id),{summary:empty?'':h});p.summary=empty?'':h;S.sumDraft=null;toast('Summary saved');summaryBox(p,true)}catch(err){toast('Could not save: '+(err.code||err.message))}}}
  else{const v=$('#sum-view');if(html.trim()){v.innerHTML=html;v.querySelectorAll('a').forEach(x=>{x.target='_blank';x.rel='noopener'})}else v.innerHTML='<p class="muted">No summary yet. Add one in this project\'s Settings.</p>'}}
 function renderHome(app){
- const ps=S.projects.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+ let ord=[];try{ord=JSON.parse(localStorage.getItem('oiq-order')||'[]')}catch(e){}
+ const rank=id=>{const i=ord.indexOf(id);return i<0?1e6:i};
+ const ps=S.projects.slice().sort((a,b)=>rank(a.id)-rank(b.id)||(a.name||'').localeCompare(b.name||''));
  const n=(x,k)=>x&&!x.err?x[k]:'…';
  const tile=p=>{const x=S.stats[p.id];const open=x&&!x.err?x.actions.filter(s=>s==='Active').length:'…';
-  return`<button class="ptile" data-open="${esc(p.id)}" aria-label="Open ${esc(p.name)}"><b>${esc(p.name)}</b><small>${esc(p.kind||'')}${p.cadence?' · '+esc(p.cadence.toLowerCase()):''}</small>
+  return`<button class="ptile" draggable="true" data-open="${esc(p.id)}" aria-label="Open ${esc(p.name)}" title="Click to open. Drag to reorder."><b>${esc(p.name)}</b><small>${esc(p.kind||'')}${p.cadence?' · '+esc(p.cadence.toLowerCase()):''}</small>
   <dl><div><dt>Meetings</dt><dd>${n(x,'meetings')}</dd></div><div><dt>Files</dt><dd>${n(x,'files')}</dd></div><div><dt>Open items</dt><dd class="${open>0?'hot':''}">${open}</dd></div></dl></button>`};
  const empty=`<p class="muted">${S.projLoaded?(S.admin?'No projects yet. Use New project to add one.':'No projects have been shared with you yet. Ask the app’s owner to give you access.'):esc(S.loadNote||'Loading…')}</p>`;
  app.innerHTML=`<h1>Dashboard</h1>
@@ -294,7 +296,14 @@ function renderHome(app){
   ${ps.length?`<div class="ptiles">${ps.map(tile).join('')}</div>`:empty}
  </section></div>`;
  if($('#newpb'))$('#newpb').onclick=projectDialog;$('#refresh').onclick=()=>loadStats(true);
- app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{location.hash='p-'+b.dataset.open})}
+ app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{location.hash='p-'+b.dataset.open});
+ const grid=app.querySelector('.ptiles');if(!grid)return;let drag=null;
+ const save=()=>{try{localStorage.setItem('oiq-order',JSON.stringify([...grid.children].map(t=>t.dataset.open)))}catch(e){}};
+ grid.querySelectorAll('.ptile').forEach(t=>{
+  t.addEventListener('dragstart',e=>{drag=t;t.classList.add('dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',t.dataset.open)});
+  t.addEventListener('dragend',()=>{t.classList.remove('dragging');drag=null;save()});
+  t.addEventListener('dragover',e=>{if(!drag||drag===t)return;e.preventDefault();const r=t.getBoundingClientRect();const after=(e.clientX-r.left)>r.width/2;t.parentNode.insertBefore(drag,after?t.nextSibling:t)});
+  t.addEventListener('drop',e=>e.preventDefault())})}
 
 /* ---------- meetings view ---------- */
 function renderMeetings(app,p){
