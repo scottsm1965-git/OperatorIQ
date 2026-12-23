@@ -247,14 +247,14 @@ const SUM_TAGS=['p','br','b','strong','i','em','u','s','ul','ol','li','h3','h4',
 const txt2html=t=>esc(t).replace(/\n/g,'<br>');
 const isHtml=t=>/<\/?(p|br|b|strong|i|em|u|ul|ol|li|h3|h4|div|blockquote|s|a)\b/i.test(t||'');
 async function cleanHtml(h){await loadScript(LIBS.purify[0]);return window.DOMPurify.sanitize(h,{ALLOWED_TAGS:SUM_TAGS,ALLOWED_ATTR:['href'],ALLOWED_URI_REGEXP:/^https:\/\//i})}
-async function summaryBox(p){const box=$('#sumbox');if(!box||!p)return;const ed=S.sumEdit===p.id;
+async function summaryBox(p,inSettings){const box=$('#sumbox');if(!box||!p)return;const ed=!!inSettings;
  box.className='sumbox';
- box.innerHTML=`<div class="row" style="justify-content:space-between"><h3 style="margin:0">Project summary</h3><div class="row">${ed?'<button class="sm pri" id="sum-save">Save</button><button class="sm ghost" id="sum-x">Cancel</button>':'<button class="sm" id="sum-ed">Edit</button>'}</div></div>
+ box.innerHTML=`<div class="row" style="justify-content:space-between"><h3 style="margin:0">Project summary</h3><div class="row">${ed?'<button class="sm pri" id="sum-save">Save summary</button><button class="sm ghost" id="sum-x">Undo changes</button>':`<a class="muted" style="font-size:12px" href="#p-${esc(p.id)}-settings">Edit in Settings</a>`}</div></div>
  ${ed?`<div class="rtb" role="toolbar" aria-label="Formatting">${[['bold','<b>B</b>','Bold'],['italic','<i>I</i>','Italic'],['underline','<u>U</u>','Underline'],['strikeThrough','<s>S</s>','Strikethrough'],['h3','H','Heading'],['insertUnorderedList','• List','Bulleted list'],['insertOrderedList','1. List','Numbered list'],['outdent','⇤','Decrease indent'],['indent','⇥','Increase indent'],['link','Link','Add link'],['removeFormat','Clear','Clear formatting']].map(([c,l,t])=>`<button type="button" class="sm ghost" data-cmd="${c}" title="${t}" aria-label="${t}">${l}</button>`).join('')}</div>
   <div id="sum-ed-area" class="rte" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Project summary"></div><div class="row" id="sum-link" hidden style="margin-top:6px"><input id="sum-url" placeholder="https://…" style="flex:1"><button class="sm" id="sum-url-ok" type="button">Add link</button></div>`
  :`<div class="rte-view" id="sum-view"><p class="muted">Loading…</p></div>`}`;
- const raw=ed&&S.sumDraft!=null?S.sumDraft:(p.summary||'');const html=await cleanHtml(isHtml(raw)?raw:txt2html(raw));
- if(ed){const a=$('#sum-ed-area');a.innerHTML=html;a.oninput=()=>{S.sumDraft=a.innerHTML};if(S.sumDraft==null)S.sumDraft=html;a.focus();
+ const raw=ed&&S.sumDraft!=null&&S.sumFor===p.id?S.sumDraft:(p.summary||'');S.sumFor=p.id;const html=await cleanHtml(isHtml(raw)?raw:txt2html(raw));
+ if(ed){const a=$('#sum-ed-area');a.innerHTML=html;a.oninput=()=>{S.sumDraft=a.innerHTML};if(S.sumDraft==null)S.sumDraft=html;
   try{document.execCommand('styleWithCSS',false,false)}catch(e){}
   box.querySelectorAll('[data-cmd]').forEach(b=>{b.onmousedown=e=>e.preventDefault();b.onclick=()=>{const c=b.dataset.cmd;a.focus();
    if(c==='h3'){const cur=document.queryCommandValue('formatBlock').toLowerCase();document.execCommand('formatBlock',false,cur==='h3'?'p':'h3')}
@@ -262,10 +262,9 @@ async function summaryBox(p){const box=$('#sumbox');if(!box||!p)return;const ed=
    else document.execCommand(c,false,null);S.sumDraft=a.innerHTML}});
   $('#sum-url-ok').onclick=()=>{const u=$('#sum-url').value.trim();if(!/^https:\/\//i.test(u)){toast('Links must start with https://');return}a.focus();const sel=window.getSelection();if(S.sumSel){sel.removeAllRanges();sel.addRange(S.sumSel)}
    if(sel.isCollapsed)document.execCommand('insertHTML',false,`<a href="${esc(u)}">${esc(u)}</a>`);else document.execCommand('createLink',false,u);$('#sum-link').hidden=true;$('#sum-url').value='';S.sumDraft=a.innerHTML};
-  $('#sum-x').onclick=()=>{S.sumEdit=null;S.sumDraft=null;summaryBox(p)};
-  $('#sum-save').onclick=async()=>{const h=await cleanHtml(a.innerHTML);const empty=!a.textContent.trim();try{await patch(P.proj(p.id),{summary:empty?'':h});p.summary=empty?'':h;S.sumEdit=null;S.sumDraft=null;toast('Summary saved');summaryBox(p)}catch(err){toast('Could not save: '+(err.code||err.message))}}}
- else{const v=$('#sum-view');if(html.trim()){v.innerHTML=html;v.querySelectorAll('a').forEach(x=>{x.target='_blank';x.rel='noopener'})}else v.innerHTML='<p class="muted">No summary yet. Click Edit to add one.</p>';
-  $('#sum-ed').onclick=()=>{S.sumEdit=p.id;S.sumDraft=null;summaryBox(p)}}}
+  $('#sum-x').onclick=()=>{S.sumDraft=null;summaryBox(p,true)};
+  $('#sum-save').onclick=async()=>{const h=await cleanHtml(a.innerHTML);const empty=!a.textContent.trim();try{await patch(P.proj(p.id),{summary:empty?'':h});p.summary=empty?'':h;S.sumDraft=null;toast('Summary saved');summaryBox(p,true)}catch(err){toast('Could not save: '+(err.code||err.message))}}}
+ else{const v=$('#sum-view');if(html.trim()){v.innerHTML=html;v.querySelectorAll('a').forEach(x=>{x.target='_blank';x.rel='noopener'})}else v.innerHTML='<p class="muted">No summary yet. Add one in this project\'s Settings.</p>'}}
 function renderHome(app){
  const ps=S.projects.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
  if(S.dash!=='all'&&!ps.some(p=>p.id===S.dash))S.dash='all';
@@ -663,7 +662,9 @@ function renderSettings(app,p){
  <label>Meets<select id="ps-cad">${['Monthly','Bi-monthly','Quarterly','Weekly','Annual','As needed'].map(x=>`<option ${p.cadence===x?'selected':''}>${x}</option>`).join('')}</select></label>
  <label>Fiscal year starts<select id="ps-fy">${['January','February','March','April','May','June','July','August','September','October','November','December'].map(x=>`<option ${p.fiscal===x?'selected':''}>${x}</option>`).join('')}</select></label>
  <button class="pri">Save</button></form></div>
+ <div class="panel" style="max-width:900px;margin-top:20px;padding:0;border:0;background:none"><div id="sumbox"></div></div>
  <div class="panel" style="max-width:640px;margin-top:20px"><h3>Delete project</h3><p class="muted">Removes this project's meetings, files, summaries and action items. Other projects are not affected.</p><button id="delp">Delete ${esc(p.name)}</button></div>`;
+ summaryBox(p,true);
  $('#ps').onsubmit=async e=>{e.preventDefault();await patch(P.proj(p.id),{name:$('#ps-name').value.trim()||p.name,kind:$('#ps-kind').value,cadence:$('#ps-cad').value,fiscal:$('#ps-fy').value});toast('Saved')};
  $('#delp').onclick=()=>confirmDlg('Delete '+p.name+'?','This cannot be undone.',async()=>{for(const d of S.docs)await deleteDoc(d);for(const m of S.meetings)await db.doc(P.meetings(p.id)+'/'+m.id).delete();for(const a of S.actions)await db.doc(P.actions(p.id)+'/'+a.id).delete();await db.doc(P.proj(p.id)).delete();location.hash=''})}
 
