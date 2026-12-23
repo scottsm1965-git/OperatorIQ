@@ -82,6 +82,17 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .acard>*{padding:0 12px;height:44px;display:flex!important;align-items:center;font-size:13px;font-weight:800!important}.acard>*:last-child{border-bottom:0}
 .ptiles{grid-template-columns:repeat(auto-fill,180px)!important}.ptile{width:180px;height:180px;aspect-ratio:auto!important}
 @media(max-width:760px){.dash.home{grid-template-columns:minmax(0,1fr)}}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:6px}
+.ccard{border:1px solid var(--rule);border-top:3px solid var(--brick);border-radius:6px;background:var(--panel);padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-height:190px}
+.ccard b{font-size:13px}.ccard small{font-size:11px}.cbody{flex:1}.csrc{margin:0;font-size:11px;color:var(--mute)}
+.clegend{display:flex;gap:12px;font-size:11px;color:var(--mute);margin-top:2px}.clegend i{display:inline-block;width:9px;height:9px;margin-right:4px;vertical-align:middle}
+.ctbl{width:100%;border-collapse:collapse;font-size:12px}.ctbl th{text-align:left;font-weight:600;color:var(--mute);border-bottom:1px solid var(--ink);padding:3px 4px}.ctbl td{border-bottom:1px solid var(--rule);padding:3px 4px;vertical-align:top}
+.ctbl td:not(:first-child),.ctbl th:not(:first-child){text-align:right}.ctbl input{width:100%;box-sizing:border-box}
+.up{color:#1f7a3a}.dn{color:var(--brick)}
+.movers{display:grid;gap:6px;margin-top:4px}.mv{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 56px;gap:8px;align-items:center;font-size:12px}
+.mv .ml{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mv .mb{position:relative;height:10px;background:var(--soft);border-radius:2px}
+.mv .mb i{position:absolute;top:0;bottom:0;left:50%;border-radius:2px}.mv .mb i.pos{background:#1f7a3a}.mv .mb i.neg{background:var(--brick);transform:translateX(-100%)}
+.mv .mb:after{content:'';position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px solid var(--ink)}.mv .mp{text-align:right;font-weight:600}
 .plist{border-top:2px solid var(--ink);margin-top:8px}
 .plist .pi{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--rule)}
 .plist .pi>button[data-dash]{all:unset;cursor:pointer;flex:1;padding:7px 8px;display:block}
@@ -319,6 +330,118 @@ function renderHome(app){
     if(on){t.classList.remove('dragging');save();t.addEventListener('click',ev=>{ev.stopImmediatePropagation();ev.preventDefault()},{capture:true,once:true});setTimeout(()=>{S.dragging=false;if(S.renderLater){S.renderLater=false;render()}},0)}};
    window.addEventListener('pointermove',move);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up)})})}
 
+/* ---------- project charts ---------- */
+const CHART_TYPES={trend:'Trend across meetings',compare:'Last vs this meeting',movers:'Top 5 movers (% change)'};
+const num=v=>{if(v===null||v===undefined||v==='')return null;const n=typeof v==='number'?v:parseFloat(String(v).replace(/[$,%\s]/g,'').replace(/^\((.*)\)$/,'-$1'));return Number.isFinite(n)?n:null};
+const fmtNum=(n,unit)=>{if(n===null||n===undefined)return'—';const a=Math.abs(n);const s=a>=1e4?Math.round(n).toLocaleString():(Math.round(n*100)/100).toLocaleString();return unit&&unit.trim()==='%'?s+'%':s};
+const pct=(a,b)=>a===null||b===null||a===0?null:(b-a)/Math.abs(a)*100;
+function chartRows(c,m){const d=m?.charts?.[c.id];if(!d)return null;
+ const rows=(Array.isArray(d.rows)?d.rows:[]).map(r=>({label:String(r.label||''),prior:num(r.prior),current:num(r.current)})).filter(r=>r.label);
+ if(c.type!=='trend'){const prev=prevMeeting(m);const pd=prev?.charts?.[c.id];if(pd&&Array.isArray(pd.rows))for(const r of rows)if(r.prior===null){const q=pd.rows.find(x=>String(x.label||'').toLowerCase()===r.label.toLowerCase());if(q)r.prior=num(q.current)}}
+ return rows}
+function svgTrend(c,m){
+ const ms=sortedMeetings().slice().reverse().filter(x=>(x.date||'')<=(m.date||'')&&x.charts?.[c.id]).slice(-8);
+ if(!ms.length)return'';
+ const pts=ms.map(x=>{const d=x.charts[c.id];return{label:String(d.period||fmtDate(x.date)),series:(Array.isArray(d.series)?d.series:[]).map(s=>({name:String(s.name||'Value'),value:num(s.value)}))}});
+ const names=[...new Set(pts.flatMap(p=>p.series.map(s=>s.name)))].slice(0,3);
+ const vals=pts.flatMap(p=>p.series.map(s=>s.value)).filter(v=>v!==null);if(!vals.length)return'';
+ const lo=Math.min(0,...vals),hi=Math.max(0,...vals)||1;
+ const W=360,H=160,L=4,R=4,T=16,B=24;const y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+ const cols=['var(--brick)','#555','#a0a0a0'];const gw=(W-L-R)/pts.length;const bw=Math.min(28,(gw*0.75)/names.length);
+ let g=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ink)"/>`;
+ pts.forEach((pt,i)=>{const x0=L+i*gw+(gw-bw*names.length)/2;
+  names.forEach((n,si)=>{const s=pt.series.find(s=>s.name===n);if(!s||s.value===null)return;const ya=y(Math.max(0,s.value)),yb=y(Math.min(0,s.value));const x=x0+si*bw;
+   g+=`<rect x="${x.toFixed(1)}" y="${ya.toFixed(1)}" width="${(bw-2).toFixed(1)}" height="${Math.max(1,yb-ya).toFixed(1)}" fill="${cols[si]}"><title>${esc(n)} · ${esc(pt.label)}: ${fmtNum(s.value,c.unit)}</title></rect>`;
+   if(pts.length<=4)g+=`<text x="${(x+(bw-2)/2).toFixed(1)}" y="${(s.value<0?yb+10:ya-3).toFixed(1)}" text-anchor="middle" font-size="9" fill="var(--ink)">${fmtNum(s.value,c.unit)}</text>`});
+  g+=`<text x="${(L+i*gw+gw/2).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--mute)">${esc(pt.label.slice(0,12))}</text>`});
+ const leg=names.length>1?`<div class="clegend">${names.map((n,i)=>`<span><i style="background:${cols[i]}"></i>${esc(n)}</span>`).join('')}</div>`:'';
+ return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.name)} by period" style="width:100%;height:auto">${g}</svg>${leg}`}
+function tblCompare(c,rows){if(!rows?.length)return'';
+ return`<table class="ctbl"><thead><tr><th></th><th>Last</th><th>This</th><th>Change</th></tr></thead><tbody>${rows.slice(0,12).map(r=>{const ch=r.prior!==null&&r.current!==null?r.current-r.prior:null;const p=pct(r.prior,r.current);
+  return`<tr><td>${esc(r.label)}</td><td>${fmtNum(r.prior,c.unit)}</td><td><b>${fmtNum(r.current,c.unit)}</b></td><td class="${ch>0?'up':ch<0?'dn':''}">${ch===null?'—':(ch>0?'+':'')+fmtNum(ch,c.unit)}${p===null?'':` <small>(${p>0?'+':''}${p.toFixed(1)}%)</small>`}</td></tr>`}).join('')}</tbody></table>`}
+function svgMovers(c,rows){if(!rows?.length)return'';
+ const r=rows.map(x=>({...x,p:pct(x.prior,x.current)})).filter(x=>x.p!==null).sort((a,b)=>Math.abs(b.p)-Math.abs(a.p)).slice(0,5);
+ if(!r.length)return'<p class="muted">No line has both a last and a this value yet.</p>';
+ const mx=Math.max(...r.map(x=>Math.abs(x.p)),1);
+ return`<div class="movers">${r.map(x=>`<div class="mv" title="${esc(x.label)}: ${fmtNum(x.prior,c.unit)} → ${fmtNum(x.current,c.unit)}"><span class="ml">${esc(x.label)}</span><span class="mb"><i class="${x.p<0?'neg':'pos'}" style="width:${(Math.abs(x.p)/mx*50).toFixed(1)}%"></i></span><span class="mp ${x.p<0?'dn':'up'}">${x.p>0?'+':''}${x.p.toFixed(1)}%</span></div>`).join('')}</div>`}
+function chartsArea(p,m){const cs=Array.isArray(p.charts)?p.charts:[];
+ if(!m)return'';
+ if(!cs.length)return S.admin?`<p class="muted" style="margin:14px 0 0;font-size:12px">Add charts for this project in <a href="#p-${esc(p.id)}-settings">Settings</a>.</p>`:'';
+ const cards=cs.map(c0=>{const d=m.charts?.[c0.id];const c={...c0,unit:c0.unit||d?.unit||''};let body='';
+  if(c.type==='trend')body=svgTrend(c,m);else{const rows=chartRows(c,m);body=c.type==='movers'?svgMovers(c,rows):tblCompare(c,rows)}
+  return`<div class="ccard"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:6px"><div><b>${esc(c.name)}</b>${d?.period||c.unit?`<small class="muted"> ${esc([c.type!=='trend'?d?.period:'',c.unit].filter(Boolean).join(' · '))}</small>`:''}</div>${S.admin&&d?`<button class="sm ghost" data-cedit="${esc(c.id)}">Edit</button>`:''}</div>
+   <div class="cbody">${body||`<p class="muted">${d?'No numbers found for this chart in this meeting’s files.':'No numbers yet. Click Update charts.'}</p>`}</div>${d?.source?`<p class="csrc">Source: ${esc(d.source)}</p>`:''}</div>`}).join('');
+ return`<section class="charts" aria-label="Charts"><div class="row" style="justify-content:space-between;height:28px;margin-top:14px"><h3 style="margin:0">Charts · ${fmtDate(m.date)}</h3>${S.admin?`<div class="row"><span class="muted" id="cstat" style="font-size:12px">${esc(S.chartMsg||'')}</span><button class="sm" id="cupd">Update charts</button></div>`:''}</div><div class="cgrid">${cards}</div></section>`}
+function bindCharts(app,p,m){
+ if($('#cupd'))$('#cupd').onclick=()=>updateCharts(m);
+ app.querySelectorAll('[data-cedit]').forEach(b=>b.onclick=()=>editChartData(p,m,(p.charts||[]).find(c=>c.id===b.dataset.cedit)))}
+async function chartText(m){const docs=S.docs.filter(d=>d.meetingId===m.id&&d.status==='ready');let out='';
+ for(const d of docs){let t='';try{const snap=await db.collection(P.pages(S.pid,d.id)).get();t=snap.docs.map(x=>x.data()).sort((a,b)=>a.n-b.n).map(pg=>`--- ${d.name} page ${pg.n} ---\n${pg.text}`).join('\n')}catch(e){}
+  if(!t)t=`--- ${d.name} (key figures) ---\n`+JSON.stringify(d.digest?.keyFigures||[]);out+=t+'\n'}
+ return out}
+async function updateCharts(m){const p=proj();const cs=Array.isArray(p.charts)?p.charts:[];if(!cs.length||!m)return;
+ if(!sample){toast('Claude is not available here.');return}
+ const say=t=>{S.chartMsg=t;const el=$('#cstat');if(el)el.textContent=t};const btn=$('#cupd');if(btn)btn.disabled=true;
+ say('Reading this meeting’s files…');
+ try{let text=await chartText(m);if(text.length>400000)text=text.slice(0,400000);
+  const defs=cs.map(c=>({id:c.id,name:c.name,what:c.desc,type:c.type,unit:c.unit||''}));
+  const prompt=`You pull numbers for charts that ${p.name} (${p.kind}; fiscal year starts ${p.fiscal}) tracks from meeting to meeting.
+Meeting: ${m.title||'Meeting'} on ${m.date}.
+For each chart below, find the figures in this meeting's files. Use exact figures as written, converted to plain numbers (no $ or commas; negatives as -). Keep one unit per chart and say it (for example "$K", "$", "%", "count"). Never invent or estimate a number: leave it null when the files don't give it. Prefer the most recent period the files report.
+Chart types:
+- "trend": one point for this meeting. Return {"period":"the period the numbers cover, e.g. Q3 2012 or Sep 2012","unit":"","series":[{"name":"e.g. Actual","value":0},{"name":"e.g. Budget","value":0}],"source":"file name and page"}. Use 1 to 3 series as the description asks.
+- "compare": return {"period":"","unit":"","rows":[{"label":"line name","prior":null,"current":0}],"source":""}. Put the current value in "current"; fill "prior" only when the files show the earlier value side by side. Up to 12 rows, in the order the files list them.
+- "movers": return {"period":"","unit":"","rows":[{"label":"line name","prior":0,"current":0}],"source":""} with every line item you can find (up to 60) that has both a prior/comparison value and a current value, as the description defines them.
+Reply with only JSON: {"charts":{"<chart id>":{...}}}
+
+CHARTS:
+${JSON.stringify(defs)}
+
+FILES:
+${text}`;
+  say('Claude is pulling the numbers…');
+  const r=await sample.json(prompt,{modelTier:'default'});const got=r&&r.charts&&typeof r.charts==='object'?r.charts:{};
+  const out={};for(const c of cs){const d=got[c.id];if(!d||typeof d!=='object')continue;
+   const o={period:String(d.period||''),unit:String(d.unit||c.unit||''),source:String(d.source||'').slice(0,300),updatedAt:today()};
+   if(c.type==='trend')o.series=(Array.isArray(d.series)?d.series:[]).slice(0,3).map(s=>({name:String(s.name||'Value').slice(0,40),value:num(s.value)}));
+   else o.rows=(Array.isArray(d.rows)?d.rows:[]).slice(0,c.type==='movers'?60:12).map(x=>({label:String(x.label||'').slice(0,80),prior:num(x.prior),current:num(x.current)})).filter(x=>x.label);
+   out[c.id]=o}
+  await patch(P.meetings(S.pid)+'/'+m.id,{charts:out});say(`Updated ${Object.keys(out).length} of ${cs.length} charts.`)}
+ catch(e){say('Could not update charts ('+(e.code||e.message)+').')}
+ if(btn)btn.disabled=false}
+function editChartData(p,m,c){if(!c)return;const d=JSON.parse(JSON.stringify(m.charts?.[c.id]||{}));const dl=$('#dlg');dl.classList.remove('wide');
+ const trend=c.type==='trend';const rows=trend?(d.series||[]):(d.rows||[]);
+ dl.innerHTML=`<h2>${esc(c.name)} · ${fmtDate(m.date)}</h2><form id="cef" style="display:grid;gap:8px">
+ <div class="row" style="gap:8px"><label style="flex:1">Period<input name="period" value="${esc(d.period||'')}"></label><label style="width:110px">Unit<input name="unit" value="${esc(d.unit||'')}"></label></div>
+ <div class="scroll" style="max-height:50vh"><table class="ctbl"><thead><tr>${trend?'<th>Series</th><th>Value</th>':'<th>Line</th><th>Last</th><th>This</th>'}<th></th></tr></thead><tbody id="cer">${rows.map((r,i)=>trend?`<tr><td><input data-k="name" value="${esc(r.name||'')}"></td><td><input data-k="value" value="${r.value??''}"></td><td><button type="button" class="sm ghost" data-del>✕</button></td></tr>`:`<tr><td><input data-k="label" value="${esc(r.label||'')}"></td><td><input data-k="prior" value="${r.prior??''}"></td><td><input data-k="current" value="${r.current??''}"></td><td><button type="button" class="sm ghost" data-del>✕</button></td></tr>`).join('')}</tbody></table></div>
+ <button type="button" class="sm" id="ceadd" style="justify-self:start">Add row</button>
+ <label>Source<input name="source" value="${esc(d.source||'')}"></label>
+ <div class="row"><button class="pri">Save</button><button type="button" id="cex">Cancel</button></div></form>`;
+ dl.showModal();$('#cex').onclick=()=>dl.close();
+ const wire=()=>dl.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>b.closest('tr').remove());wire();
+ $('#ceadd').onclick=()=>{const tr=document.createElement('tr');tr.innerHTML=trend?'<td><input data-k="name"></td><td><input data-k="value"></td><td><button type="button" class="sm ghost" data-del>✕</button></td>':'<td><input data-k="label"></td><td><input data-k="prior"></td><td><input data-k="current"></td><td><button type="button" class="sm ghost" data-del>✕</button></td>';$('#cer').append(tr);wire()};
+ $('#cef').onsubmit=async e=>{e.preventDefault();const f=e.target;const list=[...$('#cer').children].map(tr=>{const o={};tr.querySelectorAll('[data-k]').forEach(i=>o[i.dataset.k]=i.value.trim());return o});
+  const o={period:f.period.value.trim(),unit:f.unit.value.trim(),source:f.source.value.trim(),updatedAt:today(),edited:true};
+  if(trend)o.series=list.filter(x=>x.name).map(x=>({name:x.name,value:num(x.value)}));else o.rows=list.filter(x=>x.label).map(x=>({label:x.label,prior:num(x.prior),current:num(x.current)}));
+  await patch(P.meetings(S.pid)+'/'+m.id,{charts:{[c.id]:o}});dl.close();toast('Chart updated')}}
+function chartsSettings(p){const cs=Array.isArray(p.charts)?p.charts:[];
+ return`<div class="panel" style="max-width:900px;margin-top:20px"><h3>Charts</h3><p class="muted" style="margin-top:2px">Charts appear above Summary Notes and Actions on each meeting. Describe what to pull in plain English; Claude finds the numbers in that meeting’s files when you build the table or click Update charts.</p>
+ ${cs.length?`<table class="ctbl" style="margin-top:8px"><thead><tr><th>Chart</th><th>Type</th><th>What to pull</th><th></th></tr></thead><tbody>${cs.map((c,i)=>`<tr><td><b>${esc(c.name)}</b>${c.unit?`<br><small class="muted">${esc(c.unit)}</small>`:''}</td><td>${CHART_TYPES[c.type]||c.type}</td><td>${esc(c.desc||'')}</td><td style="white-space:nowrap">${i?`<button class="sm ghost" data-cup="${i}" aria-label="Move up">↑</button>`:''}<button class="sm ghost" data-ced="${i}">Edit</button><button class="sm ghost" data-cdel="${i}">Delete</button></td></tr>`).join('')}</tbody></table>`:'<p class="muted">No charts yet.</p>'}
+ <form id="caf" style="display:grid;gap:8px;margin-top:12px;grid-template-columns:minmax(0,2fr) minmax(0,2fr) minmax(0,1fr)">
+  <label>Chart name<input name="name" required placeholder="e.g. Revenue"></label>
+  <label>Type<select name="type">${Object.entries(CHART_TYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
+  <label>Unit (optional)<input name="unit" placeholder="$K"></label>
+  <label style="grid-column:1/-1">What to pull<textarea name="desc" rows="2" required placeholder="e.g. Total revenue for the quarter, actual and budget"></textarea></label>
+  <div class="row" style="grid-column:1/-1"><button class="pri">Add chart</button><button type="button" id="cacancel" hidden>Cancel edit</button></div></form></div>`}
+function bindChartsSettings(p){const cs=()=>Array.isArray(p.charts)?p.charts.slice():[];const f=$('#caf');if(!f)return;let editing=-1;
+ const save=async list=>{await patch(P.proj(p.id),{charts:list});toast('Charts saved')};
+ f.onsubmit=async e=>{e.preventDefault();const c={name:f.name.value.trim(),type:f.type.value,unit:f.unit.value.trim(),desc:f.desc.value.trim()};if(!c.name||!c.desc)return;
+  const list=cs();if(editing>=0){list[editing]={...list[editing],...c}}else list.push({id:uid(),...c});editing=-1;await save(list)};
+ document.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=()=>{const list=cs();const c=list[+b.dataset.cdel];confirmDlg('Delete the '+c.name+' chart?','Its numbers stay saved with each meeting but won’t show.',()=>{list.splice(+b.dataset.cdel,1);return save(list)})});
+ document.querySelectorAll('[data-cup]').forEach(b=>b.onclick=()=>{const list=cs();const i=+b.dataset.cup;[list[i-1],list[i]]=[list[i],list[i-1]];save(list)});
+ document.querySelectorAll('[data-ced]').forEach(b=>b.onclick=()=>{const c=cs()[+b.dataset.ced];editing=+b.dataset.ced;f.name.value=c.name;f.type.value=c.type;f.unit.value=c.unit||'';f.desc.value=c.desc||'';f.querySelector('.pri').textContent='Save chart';$('#cacancel').hidden=false;f.name.focus()});
+ $('#cacancel').onclick=()=>{editing=-1;f.reset();f.querySelector('.pri').textContent='Add chart';$('#cacancel').hidden=true}}
+
 /* ---------- meetings view ---------- */
 function renderMeetings(app,p){
  const ms=sortedMeetings();const m=ms.find(x=>x.id===S.mid)||ms[0];if(m)S.mid=m.id;
@@ -335,9 +458,11 @@ function renderMeetings(app,p){
   <section aria-label="Action items"><h3 style="margin-bottom:6px">Action items · whole project</h3><div class="lbox">${[['All','Total action items',S.actions.length],['Active','Open',open],['Done','Closed (done)',done],['Closed','Closed (no action)',nd]].map(([f,l,n],i)=>`<button class="lrow${i?' sub':' tot'}${f==='Active'&&n?' hot':''}${n?'':' zero'}" data-at="${f}"><span>${l}</span><b>${n}</b></button>`).join('')}</div></section>`:'')+'</div>';
  app.innerHTML=`<h1>${esc(p.name)}</h1><p class="lede">${esc(p.kind||'')} · meets ${esc((p.cadence||'').toLowerCase())} · fiscal year starts ${esc(p.fiscal||'')}${S.loadNote?' · '+esc(S.loadNote):''}</p>
  ${band}
+ <div id="chartsbox">${chartsArea(p,m)}</div>
  <div id="mpane" style="margin-top:16px">${m?meetingPane(m):`<div class="panel empty"><h2>Add your first meeting</h2><p>Create a meeting, then drop in its packet, budget, minutes and notes. Claude reads every page, including scanned ones.</p><button class="pri" id="addm2">Add meeting</button></div>`}</div>`;
  const allMeetings=()=>{const d=$('#dlg');d.classList.remove('wide');d.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">All meetings</h2><button class="sm" id="dx">Close</button></div><div class="lbox" style="margin-top:10px;max-height:60vh;overflow:auto">${ms.map(mrow).join('')}</div>`;d.showModal();$('#dx').onclick=()=>d.close();
   d.querySelectorAll('[data-mid]').forEach(b=>b.onclick=()=>{d.close();S.mid=b.dataset.mid;S.editingNarr=false;render()})};
+ bindCharts(app,p,m);
  if($('#morem'))$('#morem').onclick=allMeetings;$('#allm').onclick=allMeetings;
  app.querySelectorAll('[data-mid]').forEach(b=>b.onclick=()=>{S.mid=b.dataset.mid;S.editingNarr=false;render()});
  [$('#addm'),$('#addm2')].forEach(b=>b&&(b.onclick=meetingDialog));
@@ -646,6 +771,7 @@ ${prev?`\nPREVIOUS MEETING'S FILES:\n${JSON.stringify(before)}\n\nPREVIOUS MEETI
   const actionUpdates=(Array.isArray(r.actionUpdates)?r.actionUpdates:[]).filter(u=>acts0.some(a=>a.id===u.id)&&STATUSES.includes(u.status));
   const newActions=(Array.isArray(r.newActions)?r.newActions:[]).filter(n=>n&&n.text).map(n=>({text:String(n.text),owner:String(n.owner||''),note:String(n.note||'')}));
   await patch(P.meetings(pid)+'/'+m.id,{summary:{entries,generatedAt:today(),basis:`${cur.length} file${cur.length===1?'':'s'}${prev?' compared with '+before.length+' from '+fmtDate(prev.date):''}`,proposals:{actionUpdates,newActions,applied:false}}});
+  if(Array.isArray(p.charts)&&p.charts.length)updateCharts(m);
  }catch(e){out.innerHTML=`<p class="err">Could not build the table (${esc(e.code||e.message)}). ${e.code==='rate_limited'?'Your Claude usage limit was reached; try again later.':'Try again.'}</p>`;btn.disabled=false;btn.textContent='Build table'}}
 
 async function applyProposals(m){const pr=m.summary.proposals;const pid=S.pid;const d=today();
@@ -772,8 +898,9 @@ function renderSettings(app,p){
  <label>Fiscal year starts<select id="ps-fy">${['January','February','March','April','May','June','July','August','September','October','November','December'].map(x=>`<option ${p.fiscal===x?'selected':''}>${x}</option>`).join('')}</select></label>
  <button class="pri">Save</button></form></div>
  <div class="panel" style="max-width:900px;margin-top:20px;padding:0;border:0;background:none"><div id="sumbox"></div></div>
+${chartsSettings(p)}
  <div class="panel" style="max-width:640px;margin-top:20px"><h3>Delete project</h3><p class="muted">Removes this project's meetings, files, summaries and action items. Other projects are not affected.</p><button id="delp">Delete ${esc(p.name)}</button></div>`;
- summaryBox(p,true);
+ summaryBox(p,true);bindChartsSettings(p);
  $('#ps').onsubmit=async e=>{e.preventDefault();await patch(P.proj(p.id),{name:$('#ps-name').value.trim()||p.name,kind:$('#ps-kind').value,cadence:$('#ps-cad').value,fiscal:$('#ps-fy').value});toast('Saved')};
  $('#delp').onclick=()=>confirmDlg('Delete '+p.name+'?','This cannot be undone.',async()=>{for(const d of S.docs)await deleteDoc(d);for(const m of S.meetings)await db.doc(P.meetings(p.id)+'/'+m.id).delete();for(const a of S.actions)await db.doc(P.actions(p.id)+'/'+a.id).delete();await db.doc(P.proj(p.id)).delete();location.hash=''})}
 
