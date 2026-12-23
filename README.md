@@ -4,7 +4,20 @@ Meeting-to-meeting tracker for boards and committees. Each project (board, commi
 
 ## How it runs
 
-The whole app is `index.html`, hosted as a Claude artifact. It uses the artifact platform for:
+The same `index.html` runs in two places:
+
+1. **Hosted at dashboard.oiqlabs.com** (Vercel + Supabase + Claude API). `npm run build` copies `index.html` into `public/` and adds `hosted/adapter.js`, which supplies the services the app expects:
+   - sign-in, first-login password change and sign-out (Supabase Auth)
+   - the database (`public.docs`, one row per document path), with permissions enforced by row level security and a trigger (`supabase/migrations/`)
+   - original files in a private Supabase Storage bucket, opened through `/api/file` (short-lived signed links)
+   - Claude calls through `/api/claude`, which checks the sign-in and calls the Claude API with the site's key
+   - adding people, password resets and removal through `/api/admin-users` (admin only)
+
+   Environment variables (set in Vercel, never committed): `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, optional `OIQ_MODEL` (default `claude-opus-5-6`).
+
+   Every push to `main` redeploys the site. Database changes go in a new file under `supabase/migrations/`.
+
+2. **As a Claude artifact** (the original version). There it uses the artifact platform for:
 
 - **db**: projects, meetings, files, extracted page text, action items (read/write restricted to owner and editors)
 - **sample** (with images): Claude reads scanned pages and drafts summaries, on the viewer's own Claude plan

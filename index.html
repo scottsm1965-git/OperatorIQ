@@ -175,6 +175,8 @@ async function lib(name){for(const s of LIBS[name])await loadScript(s);
 /* ---------- db paths ---------- */
 const P={proj:id=>'projects/'+id,meetings:p=>'projects/'+p+'/meetings',docs:p=>'projects/'+p+'/docs',actions:p=>'projects/'+p+'/actions',pages:(p,d)=>'projects/'+p+'/docs/'+d+'/pages',orig:(p,d)=>'projects/'+p+'/docs/'+d+'/orig'};
 const clean=o=>JSON.parse(JSON.stringify(o));
+const HOSTED=window.OIQ_HOSTED||null;
+const blobHref=id=>HOSTED?HOSTED.fileUrl(id):'/_blob/'+encodeURIComponent(id);
 async function put(path,data){return db.doc(path).set(clean(data))}
 async function patch(path,data){return db.doc(path).update(clean(data))}
 
@@ -414,7 +416,7 @@ async function viewDoc(d){const dl=$('#dlg');dl.innerHTML=`<h2>${esc(d.name)}</h
  const snap=await db.collection(P.pages(S.pid,d.id)).get();const pages=snap.docs.map(x=>x.data()).sort((a,b)=>a.n-b.n);
  const g=d.digest||{};const li=(t,a)=>a&&a.length?`<h3 style="margin-top:16px">${t}</h3><ul>${a.map(x=>`<li>${esc(x.text||(x.label+': '+x.value+(x.period?' ('+x.period+')':'')))}${x.owner?' · '+esc(x.owner):''}${x.pages?' <span class="muted">p. '+esc(x.pages)+'</span>':''}</li>`).join('')}</ul>`:'';
  dl.innerHTML=`<div class="row" style="justify-content:space-between"><h2>${esc(d.name)}</h2><button class="sm" id="dx">Close</button></div>
- ${d.assetId?`<p><a href="/_blob/${esc(d.assetId)}" target="_blank" rel="noopener">Open original file</a></p>`:''}
+ ${d.assetId?`<p><a href="${esc(blobHref(d.assetId))}" target="_blank" rel="noopener">Open original file</a></p>`:''}
  ${g.summary?`<p>${esc(g.summary)}</p>`:''}${li('Key figures',g.keyFigures)}${li('Decisions',g.decisions)}${li('Action items mentioned',g.actionItems)}${li('Risks',g.risks)}${li('Opportunities',g.opportunities)}
  <details style="margin-top:16px"><summary style="cursor:pointer;font-weight:600">Text Claude read (${pages.length} page${pages.length===1?'':'s'})</summary><div class="prose">${pages.map(p=>`<b>Page ${p.n}${p.scanned?' (scanned)':''}</b>\n${esc(p.text)}`).join('\n\n')}</div></details>`;
  $('#dx').onclick=()=>dl.close()}
@@ -447,7 +449,7 @@ function prog(id,label,pct){S.jobs[id]={label,pct};const a=document.activeElemen
 async function processFile({id,file,pid,project}){
  const e=ext(file.name);const path=P.docs(pid)+'/'+id;let pages=[];let scanned=0;
  prog(id,'Opening…',0.02);
- if(assets&&(e==='pdf'||/^(png|jpe?g|webp)$/.test(e))){try{const a=await assets.upload(file);await patch(path,{assetId:a.id})}catch(err){console.warn('asset upload',err)}}
+ if(assets&&(e==='pdf'||/^(png|jpe?g|webp)$/.test(e))){try{const a=HOSTED?await assets.upload(file,{project:pid}):await assets.upload(file);await patch(path,{assetId:a.id})}catch(err){console.warn('asset upload',err)}}
  else await keepOriginal(file,pid,id,path);
  if(e==='pdf'){const r=await readPdf(file,id,project);pages=r.pages;scanned=r.scanned}
  else if(/^(png|jpe?g|webp)$/.test(e)){const blobs=await splitImage(file);const t=await transcribe(blobs.map(b=>[b]),file.name,project,1,id);pages=[{n:1,text:t[0],scanned:true}];scanned=1}
@@ -475,7 +477,7 @@ async function loadOriginal(d){const snap=await db.collection(P.orig(S.pid,d.id)
  const out=new Uint8Array(bins.reduce((a,b)=>a+b.length,0));let o=0;for(const b of bins){out.set(b,o);o+=b.length}return out}
 
 async function viewFile(d){if(!d)return;S.filesDlg=null;const dl=$('#dlg');dl.classList.add('wide');
- const e=ext(d.name);const blobUrl=d.assetId?'/_blob/'+encodeURIComponent(d.assetId):'';
+ const e=ext(d.name);const blobUrl=d.assetId?blobHref(d.assetId):'';
  dl.innerHTML=`<div class="row" style="justify-content:space-between;gap:8px"><h2 style="margin:0">${esc(d.name)}</h2><div class="row">${blobUrl?`<a class="btn sm" href="${blobUrl}" target="_blank" rel="noopener">Open in new tab</a>`:''}<button class="sm" id="vtext">Text Claude read</button><button class="sm" id="dx">Close</button></div></div><div id="vbody" class="vbody"><p class="muted">Loading the file…</p></div>`;
  if(!dl.open)dl.showModal();$('#dx').onclick=()=>dl.close();$('#vtext').onclick=()=>{dl.classList.remove('wide');viewDoc(d)};
  const body=$('#vbody');const msg=t=>{body.innerHTML=`<p class="muted">${t}</p>`};
@@ -670,17 +672,21 @@ async function renderUsers(app){
  if(user&&ids.length){const pr=await user.profiles(ids);let ch=false;for(const id of ids){if(S.prof[id]?.name!==pr[id]?.name)ch=true;S.prof[id]=pr[id]}if(ch&&S.view==='users'&&!S.pid){}}
  const nm=id=>S.prof[id]?.name||'Unnamed person';
  const rows=ids.sort((a,b)=>nm(a).localeCompare(nm(b))).map(id=>{const a=S.access[id]?.projects||{};const v=S.visitors[id];
-  return`<tr data-uid="${esc(id)}"><td><b class="uname"></b>${S.prof[id]?.email?`<br><small class="muted uemail"></small>`:''}</td><td>${v?.lastSeen?fmtDate(v.lastSeen):'<span class="muted">Not yet</span>'}</td><td><input type="checkbox" data-perm="actions" ${permsOf(id).actions?'checked':''} aria-label="Edit action items"></td><td><input type="checkbox" data-perm="notes" ${permsOf(id).notes?'checked':''} aria-label="Add notes"></td>${ps.map(p=>`<td><input type="checkbox" data-acc="${esc(p.id)}" ${a[p.id]?'checked':''} aria-label="${esc(p.name)}"></td>`).join('')}<td><button class="sm ghost" data-rm>Remove</button></td></tr>`}).join('');
+  return`<tr data-uid="${esc(id)}"><td><b class="uname"></b>${S.prof[id]?.email?`<br><small class="muted uemail"></small>`:''}</td><td>${v?.lastSeen?fmtDate(v.lastSeen):'<span class="muted">Not yet</span>'}</td><td><input type="checkbox" data-perm="actions" ${permsOf(id).actions?'checked':''} aria-label="Edit action items"></td><td><input type="checkbox" data-perm="notes" ${permsOf(id).notes?'checked':''} aria-label="Add notes"></td>${ps.map(p=>`<td><input type="checkbox" data-acc="${esc(p.id)}" ${a[p.id]?'checked':''} aria-label="${esc(p.name)}"></td>`).join('')}<td>${HOSTED?'<button class="sm ghost" data-rp>Reset password</button>':''}<button class="sm ghost" data-rm>Remove</button></td></tr>`}).join('');
  app.innerHTML=`<div class="mp"><h1>Users</h1><p class="lede">You’re the admin and can see and change everything. Everyone else sees only the projects you tick here. By default they can also edit action items (owner, status, adding and saving) and add notes; untick either to make someone view-only. New people start with no projects.</p>
- <div class="panel" style="max-width:900px;margin-top:12px"><h3>How to add someone</h3><ol style="margin:6px 0 0;padding-left:20px"><li>On OperatorIQ’s claude.ai page, click <b>Share</b>, add their email and set them to <b>Editor</b>. That lets the app list them and save their action item edits and notes. Inside OperatorIQ only you are the admin, so everything else stays locked for them.</li><li>They open OperatorIQ once, signed in to their own Claude account. There’s no separate password.</li><li>They then appear below. Tick the projects they may view.</li></ol>
- <label style="margin-top:12px">Or find someone in your organization<input id="usr-q" data-free="1" placeholder="Name or email" autocomplete="off"></label><div class="uhits" id="usr-hits"></div></div>
+ ${HOSTED?`<div class="panel" style="max-width:900px;margin-top:12px"><h3>Add someone</h3><p class="muted" style="margin:0 0 8px">They sign in at this site with their email and the temporary password you set, then choose their own password.</p><form id="nu" class="row" style="flex-wrap:wrap;gap:8px;align-items:flex-end"><label>Name<input id="nu-n" data-free="1" required></label><label>Email<input id="nu-e" data-free="1" type="email" required></label><label>Temporary password<input id="nu-p" data-free="1" minlength="8" required autocomplete="off"></label><button type="submit">Add person</button></form></div>`:`<div class="panel" style="max-width:900px;margin-top:12px"><h3>How to add someone</h3><ol style="margin:6px 0 0;padding-left:20px"><li>On OperatorIQ’s claude.ai page, click <b>Share</b>, add their email and set them to <b>Editor</b>. That lets the app list them and save their action item edits and notes. Inside OperatorIQ only you are the admin, so everything else stays locked for them.</li><li>They open OperatorIQ once, signed in to their own Claude account. There’s no separate password.</li><li>They then appear below. Tick the projects they may view.</li></ol>
+ <label style="margin-top:12px">Or find someone in your organization<input id="usr-q" data-free="1" placeholder="Name or email" autocomplete="off"></label><div class="uhits" id="usr-hits"></div></div>`}
  <h3 style="margin-top:18px">People</h3>
- ${ids.length?`<div class="scroll"><table class="utbl" style="margin-top:6px"><thead><tr><th>Person</th><th>Last opened</th><th>Edit action items</th><th>Add notes</th>${ps.map(p=>`<th>View: ${esc(p.name)}</th>`).join('')}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="muted">No one yet. Share OperatorIQ with someone, and they’ll appear here after they open it.</p>'}</div>`;
+ ${ids.length?`<div class="scroll"><table class="utbl" style="margin-top:6px"><thead><tr><th>Person</th><th>Last opened</th><th>Edit action items</th><th>Add notes</th>${ps.map(p=>`<th>View: ${esc(p.name)}</th>`).join('')}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`:(HOSTED?'<p class="muted">No one yet. Add someone above.</p>':'<p class="muted">No one yet. Share OperatorIQ with someone, and they’ll appear here after they open it.</p>')}${HOSTED?`<div class="panel" style="max-width:900px;margin-top:24px"><h3>Copy data from the Claude version</h3><p class="muted" style="margin:0 0 8px">Choose the export file Claude made for you (a .zip). Projects, meetings, files, tables and action items are copied in. Anything already here with the same name is replaced.</p><input type="file" id="imp" accept=".zip" data-free="1"><div id="imp-st" class="muted" style="margin-top:6px">${esc(S.impMsg||'')}</div></div>`:`<div class="panel" style="max-width:900px;margin-top:24px"><h3>Export all data</h3><p class="muted" style="margin:0 0 8px">Saves every project, meeting, file, table and action item into one .zip, for moving to the hosted version at dashboard.oiqlabs.com.</p><button id="exp">Export data</button><div id="exp-st" class="muted" style="margin-top:6px"></div></div>`}</div>`;
+ if(!HOSTED){const eb=$('#exp');if(eb)eb.onclick=()=>exportBundle($('#exp-st'),eb)}
+ if(HOSTED){const ii=$('#imp');if(ii)ii.onchange=()=>ii.files[0]&&importBundle(ii.files[0],$('#imp-st'))}
  app.querySelectorAll('tr[data-uid]').forEach(tr=>{const id=tr.dataset.uid;tr.querySelector('.uname').textContent=nm(id);const em=tr.querySelector('.uemail');if(em)em.textContent=S.prof[id].email;
   tr.querySelectorAll('[data-acc]').forEach(c=>c.onchange=()=>setAccess(id,c.dataset.acc,c.checked));
   tr.querySelectorAll('[data-perm]').forEach(c=>c.onchange=()=>setPerm(id,c.dataset.perm,c.checked));
-  tr.querySelector('[data-rm]').onclick=()=>confirmDlg('Remove '+nm(id)+'?','They’ll lose access to every project. If they open OperatorIQ again they’ll show up here with no projects.',async()=>{await db.doc('access/'+id).delete().catch(()=>{});await db.doc('visitors/'+id).delete().catch(()=>{})})});
+  const rp=tr.querySelector('[data-rp]');if(rp)rp.onclick=()=>{const d=$('#dlg');d.innerHTML=`<form id="rpf" style="display:grid;gap:10px"><h2>Reset password</h2><p class="muted" style="margin:0">Set a temporary password for ${esc(nm(id))}. They’ll choose their own the next time they sign in.</p><label>Temporary password<input id="rp-p" data-free="1" minlength="8" required autocomplete="off"></label><div class="row"><button class="pri">Set password</button><button type="button" class="ghost" id="rp-x">Cancel</button></div></form>`;d.showModal();$('#rp-x').onclick=()=>d.close();$('#rpf').onsubmit=async e=>{e.preventDefault();try{await HOSTED.adminUsers({action:'reset',id,password:$('#rp-p').value});d.close();toast('Password reset. Send them the temporary password.')}catch(err){toast('Could not reset: '+err.message,6000)}}};
+  tr.querySelector('[data-rm]').onclick=()=>confirmDlg('Remove '+nm(id)+'?',HOSTED?'Their account is deleted and they can no longer sign in.':'They’ll lose access to every project. If they open OperatorIQ again they’ll show up here with no projects.',async()=>{await db.doc('access/'+id).delete().catch(()=>{});await db.doc('visitors/'+id).delete().catch(()=>{})})});
  const q=$('#usr-q'),hits=$('#usr-hits');
+ if(HOSTED){const f=$('#nu');f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');b.disabled=true;try{await HOSTED.adminUsers({action:'create',name:$('#nu-n').value.trim(),email:$('#nu-e').value.trim(),password:$('#nu-p').value});HOSTED.refreshUsers();f.reset();toast('Added. Send them the site address and their temporary password, then tick the projects they can view.',7000)}catch(err){toast('Could not add: '+err.message,6000)}b.disabled=false};return}
  const show=list=>{hits.innerHTML='';list.filter(h=>h.id!==S.me).forEach(h=>{const b=document.createElement('button');b.className='sm ghost';b.textContent=(h.name||'Someone')+(h.email?' · '+h.email:'')+(S.access[h.id]?' (added)':'');b.onclick=async()=>{if(!S.access[h.id])await db.doc('access/'+h.id).set({projects:{},perms:{actions:true,notes:true},role:'member',updatedAt:new Date().toISOString()});S.prof[h.id]=h;q.value='';hits.innerHTML='';toast('Added. Now tick the projects they can view.')};hits.append(b)});
   if(!list.length&&q.value.trim())hits.innerHTML='<p class="muted" style="margin:0">No one found. Use Share on claude.ai instead.</p>'};
  if(user){q.onfocus=async()=>{if(!q.value)show(await user.search(''))};q.oninput=async()=>show(await user.search(q.value))}
@@ -689,6 +695,35 @@ const PA_SEL='[data-st],[data-pf="owner"],[data-k="owner"],#addma *,#newa *',PN_
 function lockdown(root){if(!S.ro||!root)return;root.querySelectorAll('input,select,textarea,[contenteditable]').forEach(e=>{if(e.dataset.free)return;if((S.perms.actions&&e.matches(PA_SEL))||(S.perms.notes&&e.matches(PN_SEL)))return;if(e.isContentEditable)e.contentEditable='false';else if(!e.disabled)e.disabled=true})}
 new MutationObserver(()=>{lockdown($('#app'));lockdown($('#dlg'))}).observe(document.body,{childList:true,subtree:true});
 
+
+async function exportBundle(st,btn){
+ const say=t=>{st.textContent=t};btn.disabled=true;
+ try{const JSZip=await lib('jszip');const zip=new JSZip();const rows=[];let files=0;
+  const grab=async path=>{const sn=await db.collection(path).get();return sn.docs.map(d=>({path:path+'/'+d.id,data:d.data()}))};
+  for(const p of S.allProjects){const pp=P.proj(p.id);const {id,...pd}=p;rows.push({path:pp,data:pd});say('Reading '+p.name+'…');
+   for(const c of ['meetings','actions'])rows.push(...await grab(pp+'/'+c));
+   const docs=await grab(pp+'/docs');rows.push(...docs);
+   for(const d of docs){rows.push(...await grab(d.path+'/pages'));rows.push(...await grab(d.path+'/orig'));
+    if(d.data.assetId){try{const r=await fetch('/_blob/'+encodeURIComponent(d.data.assetId));if(r.ok){zip.file('files/'+d.data.assetId,await r.blob());files++}}catch(e){}}}}
+  zip.file('data.json',JSON.stringify(rows));say('Packing…');
+  const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='operatoriq-export-'+today()+'.zip';document.body.append(a);a.click();a.remove();
+  say(`Exported ${rows.length} records and ${files} original files (${(blob.size/1048576).toFixed(1)} MB). If no download started, tell Claude and it will export for you.`)}
+ catch(err){say('Export failed: '+(err.message||err))}
+ btn.disabled=false}
+
+async function importBundle(file,st){
+ const say=t=>{S.impMsg=t;const el=$('#imp-st');if(el)el.textContent=t};
+ try{const JSZip=await lib('jszip');const zip=await JSZip.loadAsync(file);const dj=zip.file('data.json');if(!dj)throw new Error('This isn’t an OperatorIQ export (no data.json).');
+  const rows=JSON.parse(await dj.async('string')).filter(r=>r&&typeof r.path==='string'&&r.path.startsWith('projects/')&&r.data);
+  rows.sort((a,b)=>a.path.split('/').length-b.path.split('/').length);
+  let done=0,files=0;const total=rows.length;
+  for(const r of rows){const d=r.data;
+   if(d.assetId){const f=zip.file('files/'+d.assetId);if(f){const blob=await f.async('blob');const pid=r.path.split('/')[1];
+     const up=await assets.upload(new File([blob],d.name||'file',{type:d.type||(String(d.name).toLowerCase().endsWith('.pdf')?'application/pdf':'')}),{project:pid});d.assetId=up.id;files++}else delete d.assetId}
+   await db.doc(r.path).set(d);done++;if(done%20===0||done===total)say(`Copying… ${done} of ${total} records, ${files} original files`)}
+  say(`Done. Copied ${done} records and ${files} original files.`);toast('Data copied.')}
+ catch(err){say('Could not copy: '+(err.message||err))}}
 /* ---------- settings ---------- */
 function renderSettings(app,p){
  app.innerHTML=`<h1>Settings</h1><p class="lede">${esc(p.name)}</p><div class="panel" style="max-width:640px;margin-top:20px"><form id="ps" style="display:grid;gap:12px">
@@ -717,7 +752,7 @@ $('#dlg').addEventListener('close',()=>{S.filesDlg=null;$('#dlg').classList.remo
  else if(S.me){const ar=db.doc('access/'+S.me),onAcc=sn=>{S.allowed=(sn.exists&&sn.data().projects)||{};const pm=(sn.exists&&sn.data().perms)||{};S.perms={actions:pm.actions!==false,notes:pm.notes!==false};document.body.classList.toggle('pa',S.perms.actions);document.body.classList.toggle('pn',S.perms.notes);S.accLoaded=true;applyAccess();if(!S.pid)loadStats(true);render()},accErr=()=>{S.accLoaded=true;render()};
   if(typeof ar.onSnapshot==='function')ar.onSnapshot(onAcc,accErr);else ar.get().then(onAcc,accErr);
   db.doc('visitors/'+S.me).set({lastSeen:today()}).catch(()=>{})}
- db.collection('projects').onSnapshot(snap=>{S.allProjects=snap.docs.map(d=>({id:d.id,...d.data()}));if(!snap.metadata.fromCache){S.projLoaded=true;clearTimeout(t);S.loadNote='';if(!S.pid)loadStats()}applyAccess();render()},e=>{clearTimeout(t);S.projLoaded=true;S.loadNote='Could not load projects ('+e.code+').';render()});
+ db.collection('projects').onSnapshot(snap=>{S.allProjects=snap.docs.map(d=>({id:d.id,...d.data()}));applyAccess();if(!snap.metadata.fromCache){S.projLoaded=true;clearTimeout(t);S.loadNote='';if(!S.pid)loadStats()}applyAccess();render()},e=>{clearTimeout(t);S.projLoaded=true;S.loadNote='Could not load projects ('+e.code+').';render()});
  route();
  claude.use('sample').then(async s=>{sample=s;if(s)limits=await s.limits().catch(()=>null)});
  claude.use('assets').then(a=>assets=a);

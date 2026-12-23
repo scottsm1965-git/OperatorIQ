@@ -1,0 +1,13 @@
+{
+  "name": "operatoriq",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-web.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@supabase/supabase-js": "^2.121.0"
+  },
+  "engines": { "node": ">=20" }
+}
