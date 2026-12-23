@@ -307,3 +307,34 @@
   const services = { db, user, assets, sample };
   window.claude = { use: async name => { await ready; return services[name] || null; } };
 })();
+
+// Tell the person when a newer version of the app has been deployed.
+(() => {
+  const mine = window.OIQ_CONFIG && window.OIQ_CONFIG.build;
+  if (!mine) return;
+  let shown = false, last = 0;
+  const check = async () => {
+    if (shown || Date.now() - last < 60000) return;
+    last = Date.now();
+    try {
+      const r = await fetch('/version.json', { cache: 'no-store' });
+      if (!r.ok) return;
+      const { build } = await r.json();
+      if (!build || build === mine) return;
+      shown = true;
+      const bar = document.createElement('div');
+      bar.setAttribute('role', 'status');
+      bar.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#111;color:#fff;padding:8px 10px 8px 14px;border-radius:8px;font:13px system-ui,sans-serif;display:flex;gap:10px;align-items:center;box-shadow:0 4px 16px rgba(0,0,0,.25)';
+      bar.innerHTML = '<span>A new version of OperatorIQ is available.</span>';
+      const b = document.createElement('button');
+      b.textContent = 'Reload';
+      b.style.cssText = 'background:#d6372b;color:#fff;border:0;border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer';
+      b.onclick = () => location.reload();
+      bar.append(b);
+      document.body.append(bar);
+    } catch (e) { /* offline: try again later */ }
+  };
+  setInterval(check, 5 * 60000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  window.addEventListener('focus', check);
+})();
