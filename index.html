@@ -151,6 +151,7 @@ const STATUSES=['Active','Done','Closed'];
 const STATUS_LABEL={Active:'Open',Done:'Closed (done)',Closed:'Closed (no action)'};
 const KINDS=['change','risk','opportunity','decision','update'];
 const KIND_LABEL={change:'Change',risk:'Risk',opportunity:'Opportunity',decision:'Decision',update:'Update'};
+const KIND_PLURAL={change:'Changes',risk:'Risks',opportunity:'Opportunities',decision:'Decisions',update:'Updates'};
 
 /* ---------- state ---------- */
 const S={projects:[],projLoaded:false,pid:null,view:'meetings',mid:null,meetings:[],docs:[],actions:[],subs:[],jobs:{},actFilter:'Active',propEdits:{},dash:'all',stats:{},statsAt:0,dbOk:true,editingNarr:false};
@@ -344,7 +345,7 @@ function meetingPane(m){
  let sum='';
  if(s){
   const groups=KINDS.map(k=>{const es=(s.entries||[]).filter(e=>e.kind===k);if(!es.length)return'';
-   return`<tr id="g-${k}" style="scroll-margin-top:12px"><td colspan="4" data-l="" style="border-bottom:0;padding-top:14px;padding-inline-start:0"><span class="tag k-${k}">${KIND_LABEL[k]}s</span></td></tr>`+es.map(e=>`<tr><td><b>${esc(e.title)}</b><br><span class="muted">${esc(e.category||'')}</span></td><td>${esc(e.detail)}</td><td>${e.prior||e.current?`${esc(e.prior||'—')} → <b>${esc(e.current||'—')}</b>`:''}</td><td><span class="muted">${esc(e.source||'')}</span></td></tr>`).join('')}).join('');
+   return`<tr id="g-${k}" style="scroll-margin-top:12px"><td colspan="4" data-l="" style="border-bottom:0;padding-top:14px;padding-inline-start:0"><span class="tag k-${k}">${KIND_PLURAL[k]}</span></td></tr>`+es.map(e=>`<tr><td><b>${esc(e.title)}</b><br><span class="muted">${esc(e.category||'')}</span></td><td>${esc(e.detail)}</td><td>${e.prior||e.current?`${esc(e.prior||'—')} → <b>${esc(e.current||'—')}</b>`:''}</td><td><span class="muted">${esc(e.source||'')}</span></td></tr>`).join('')}).join('');
   const prop=s.proposals&&!s.proposals.applied?proposalsBlock(s.proposals,m):'';
   sum=`<p class="muted" style="margin:2px 0 8px">Since ${prev?fmtDate(prev.date):'the start'} · built by Claude on ${fmtDate(s.generatedAt)} from ${s.basis||'this meeting\'s files'}. Check figures against the source before relying on them.</p>
   ${groups?`<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>What happened</th><th>Before → now</th><th>Source</th></tr></thead><tbody>${groups}</tbody></table></div>`:'<p class="muted">No items found.</p>'}${prop}`}
@@ -617,7 +618,7 @@ async function applyProposals(m){const pr=m.summary.proposals;const pid=S.pid;co
 
 async function copySummary(m){const s=m.summary;const prev=prevMeeting(m);
  let t=`${proj().name}: ${m.title}, ${m.date}\nSince ${prev?prev.date:'the start'}\n`;
- for(const k of KINDS){const es=(s.entries||[]).filter(e=>e.kind===k);if(!es.length)continue;t+=`\n${KIND_LABEL[k]}s\n`+es.map(e=>`- ${e.title}: ${e.detail}${e.prior||e.current?` (${e.prior||'—'} → ${e.current||'—'})`:''}${e.source?' ['+e.source+']':''}`).join('\n')+'\n'}
+ for(const k of KINDS){const es=(s.entries||[]).filter(e=>e.kind===k);if(!es.length)continue;t+=`\n${KIND_PLURAL[k]}\n`+es.map(e=>`- ${e.title}: ${e.detail}${e.prior||e.current?` (${e.prior||'—'} → ${e.current||'—'})`:''}${e.source?' ['+e.source+']':''}`).join('\n')+'\n'}
  try{await navigator.clipboard.writeText(t);toast('Table copied')}catch(e){const d=$('#dlg');d.innerHTML=`<h2>Copy the table</h2><textarea style="min-height:50vh" readonly>${esc(t)}</textarea><button class="sm" id="cx" style="margin-top:8px">Close</button>`;d.showModal();$('#cx').onclick=()=>d.close()}}
 
 /* ---------- action items ---------- */
