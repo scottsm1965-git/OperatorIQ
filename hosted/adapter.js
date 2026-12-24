@@ -150,7 +150,7 @@
     if (e1) throw fail(e1); if (e2) throw fail(e2);
     return (profs || []).filter(p => !p.is_admin).map(p => ({
       path: 'access/' + p.id,
-      data: { projects: Object.fromEntries((acc || []).filter(a => a.user_id === p.id).map(a => [a.project_id, 'view'])), perms: { actions: p.can_edit_actions, notes: p.can_add_notes }, role: 'member' },
+      data: { projects: Object.fromEntries((acc || []).filter(a => a.user_id === p.id).map(a => [a.project_id, 'view'])), perms: { actions: p.can_edit_actions, notes: p.can_add_notes, requests: !!p.can_requests }, role: 'member' },
       seen: { path: 'visitors/' + p.id, data: { lastSeen: p.last_seen || null } }
     }));
   }
@@ -171,7 +171,7 @@
       if (me && id === me.id && !me.is_admin) {
         const { data: acc } = await sb.from('project_access').select('project_id').eq('user_id', id);
         const { data: p } = await sb.from('profiles').select('*').eq('id', id).maybeSingle();
-        return { path, data: { projects: Object.fromEntries((acc || []).map(a => [a.project_id, 'view'])), perms: { actions: p ? p.can_edit_actions : false, notes: p ? p.can_add_notes : false } } };
+        return { path, data: { projects: Object.fromEntries((acc || []).map(a => [a.project_id, 'view'])), perms: { actions: p ? p.can_edit_actions : false, notes: p ? p.can_add_notes : false, requests: !!(p && p.can_requests) } } };
       }
       return (await accessRows()).find(r => r.path === path) || null;
     }
@@ -183,7 +183,9 @@
   async function writeAccess(uid, data) {
     const projects = Object.keys((data && data.projects) || {});
     const perms = (data && data.perms) || {};
-    let r = await sb.from('profiles').update({ can_edit_actions: perms.actions !== false, can_add_notes: perms.notes !== false }).eq('id', uid);
+    const base = { can_edit_actions: perms.actions !== false, can_add_notes: perms.notes !== false };
+    let r = await sb.from('profiles').update({ ...base, can_requests: perms.requests === true }).eq('id', uid);
+    if (r.error && /can_requests/.test(r.error.message || '')) r = await sb.from('profiles').update(base).eq('id', uid);  // before the requests migration runs
     if (r.error) throw fail(r.error);
     const { data: cur, error } = await sb.from('project_access').select('project_id').eq('user_id', uid);
     if (error) throw fail(error);

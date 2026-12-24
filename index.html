@@ -95,6 +95,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .mv .mb:after{content:'';position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px solid var(--ink)}.mv .mp{text-align:right;font-weight:600}
 .ovbox{margin-top:12px;border:1px solid var(--rule);border-left:3px solid var(--ink);border-radius:6px;background:var(--panel);padding:10px 12px}.ovbox p{margin:4px 0 0;font-size:13px;line-height:1.45}.ovbox small{font-size:11px}
 .trash{all:unset;cursor:pointer;color:#9a9a9a;padding:3px;border-radius:4px;line-height:0;flex:none}.trash:hover{color:var(--brick);background:var(--soft)}.trash:focus-visible{outline:2px solid var(--brick)}
+.rq-st{border:0;border-radius:4px;padding:3px 6px;font:inherit;font-size:12px;font-weight:700;color:#fff;min-height:0;width:auto}.rq-New{background:#1f5fbf}.rq-Planned{background:#1f7a3a}.rq-Complete{background:#111}.rq-NeedMoreInfo{background:#c0392b}.rq-Defer{background:#e6c200;color:#111}.rq-Archive{background:#7a4a21}.rqtbl td{vertical-align:top;font-size:12px}.rqtbl select.rq-pr{font-size:12px;min-height:0;padding:3px 4px;width:auto}.rqtbl .rq-f{all:unset;cursor:pointer;font-weight:700}.rqtbl .rq-f:hover{text-decoration:underline}
 .plist{border-top:2px solid var(--ink);margin-top:8px}
 .plist .pi{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--rule)}
 .plist .pi>button[data-dash]{all:unset;cursor:pointer;flex:1;padding:7px 8px;display:block}
@@ -190,7 +191,7 @@ const KIND_PLURAL={change:'Changes',risk:'Risks',opportunity:'Opportunities',dec
 /* ---------- state ---------- */
 const S={projects:[],projLoaded:false,pid:null,view:'meetings',mid:null,meetings:[],docs:[],actions:[],subs:[],jobs:{},actFilter:'Active',propEdits:{},dash:'all',stats:{},statsAt:0,dbOk:true,editingNarr:false};
 let db=null,sample=null,assets=null,limits=null,user=null;
-Object.assign(S,{perms:{actions:false,notes:false},admin:false,ro:true,me:null,allowed:{},allProjects:[],access:{},visitors:{},prof:{}});
+Object.assign(S,{requests:[],reqSub:null,myName:'',perms:{actions:false,notes:false,requests:false},admin:false,ro:true,me:null,allowed:{},allProjects:[],access:{},visitors:{},prof:{}});
 
 /* ---------- library loading (lazy) ---------- */
 const LIBS={
@@ -214,7 +215,7 @@ async function put(path,data){return db.doc(path).set(clean(data))}
 async function patch(path,data){return db.doc(path).update(clean(data))}
 
 /* ---------- routing ---------- */
-function route(){const h=location.hash.slice(1);if(h==='users'){if(S.pid)openProject(null);S.view='users';render();return}const m=h.match(/^p-([a-z0-9]+)(?:-(actions|files|settings))?$/);
+function route(){const h=location.hash.slice(1);if(h==='users'||h==='requests'){if(S.pid)openProject(null);S.view=h;render();return}const m=h.match(/^p-([a-z0-9]+)(?:-(actions|files|settings))?$/);
  const pid=m?m[1]:null;let view=m?(m[2]||'meetings'):'home';if(view==='settings'&&!S.admin)view='meetings';
  if(pid&&!S.admin&&S.accLoaded&&!S.allowed[pid]){location.hash='';return}
  if(pid!==S.pid){openProject(pid)}S.view=view;if(!pid)loadStats();render()}
@@ -260,12 +261,12 @@ function render(){if(S.dragging){S.renderLater=true;return}
  dirty=false;
  if($('#dlg').open&&S.filesDlg)fillFilesDlg();
  const p=proj();
- $('#nav').innerHTML=!S.pid?(S.view==='users'?'<a href="#">Dashboard</a><a href="#users" class="on">Users</a>':''):p?`<a href="#">Dashboard</a><a href="#p-${p.id}" class="${S.view==='meetings'?'on':''}">Meetings</a><a href="#p-${p.id}-files" class="${S.view==='files'?'on':''}">Files</a><a href="#p-${p.id}-actions" class="${S.view==='actions'?'on':''}">Action items</a>${S.admin?`<a href="#p-${p.id}-settings" class="${S.view==='settings'?'on':''}">Settings</a>`:''}`:'';
+ $('#nav').innerHTML=!S.pid?(S.view==='users'?'<a href="#">Dashboard</a><a href="#users" class="on">Users</a>':S.view==='requests'?'<a href="#">Dashboard</a><a href="#requests" class="on">Requests</a>':''):p?`<a href="#">Dashboard</a><a href="#p-${p.id}" class="${S.view==='meetings'?'on':''}">Meetings</a><a href="#p-${p.id}-files" class="${S.view==='files'?'on':''}">Files</a><a href="#p-${p.id}-actions" class="${S.view==='actions'?'on':''}">Action items</a>${S.admin?`<a href="#p-${p.id}-settings" class="${S.view==='settings'?'on':''}">Settings</a>`:''}`:'';
  const app=$('#app');
  if(!db){app.innerHTML=S.dbOk?'<p class="muted">Connecting to storage…</p>':'<div class="panel"><h2>Storage is not available here</h2><p class="lede">Open OperatorIQ from its page on claude.ai while signed in to save and see projects.</p></div>';return}
  if(S.pid&&!p){app.innerHTML=S.projLoaded?'<div class="panel"><h2>Project not found</h2><p><a href="#">Back to all projects</a></p></div>':'<p class="muted">Loading…</p>';return}
  app.classList.remove('mp');
- if(!S.pid)return S.view==='users'&&S.admin?renderUsers(app):renderHome(app);
+ if(!S.pid)return S.view==='users'&&S.admin?renderUsers(app):S.view==='requests'&&(S.admin||S.perms.requests)?renderRequests(app):renderHome(app);
  if(S.view==='actions')return renderActions(app,p);
  if(S.view==='files')return renderFiles(app,p);
  if(S.view==='settings')return renderSettings(app,p);
@@ -320,7 +321,7 @@ function renderHome(app){
   <dl><div><dt>Meetings</dt><dd>${n(x,'meetings')}</dd></div><div><dt>Files</dt><dd>${n(x,'files')}</dd></div><div><dt>Open items</dt><dd class="${open>0?'hot':''}">${open}</dd></div></dl></button>`};
  const empty=`<p class="muted">${S.projLoaded?(S.admin?'No projects yet. Use New project to add one.':'No projects have been shared with you yet. Ask the app’s owner to give you access.'):esc(S.loadNote||'Loading…')}</p>`;
  app.innerHTML=`<h1>Dashboard</h1>
- <div class="dash home ${S.admin||HOSTED?'':'solo'}">${S.admin?`<aside><div class="row" style="height:28px"><h3 style="margin:0">Admin</h3></div><nav class="admnav acard" aria-label="Admin"><button id="newpb">New Project</button><a href="#users">Users</a>${HOSTED?'<button id="chpw">Change Password</button>':''}</nav></aside>`:HOSTED?`<aside><div class="row" style="height:28px"><h3 style="margin:0">Account</h3></div><nav class="admnav acard" aria-label="Account"><button id="chpw">Change Password</button></nav></aside>`:''}
+ <div class="dash home ${S.admin||HOSTED?'':'solo'}">${S.admin?`<aside><div class="row" style="height:28px"><h3 style="margin:0">Admin</h3></div><nav class="admnav acard" aria-label="Admin"><button id="newpb">New Project</button><a href="#users">Users</a><a href="#requests">Requests</a>${HOSTED?'<button id="chpw">Change Password</button>':''}</nav></aside>`:HOSTED?`<aside><div class="row" style="height:28px"><h3 style="margin:0">Account</h3></div><nav class="admnav acard" aria-label="Account">${S.perms.requests?'<a href="#requests">Requests</a>':''}<button id="chpw">Change Password</button></nav></aside>`:''}
  <section aria-label="Projects"><div class="row" style="justify-content:space-between;height:28px"><h3>Projects</h3><button class="sm ghost" id="refresh">Refresh</button></div>
   ${ps.length?`<div class="ptiles">${ps.map(tile).join('')}</div>`:empty}
  </section></div>`;
@@ -468,6 +469,36 @@ function bindChartsSettings(p){const cs=()=>Array.isArray(p.charts)?p.charts.sli
  document.querySelectorAll('[data-ced]').forEach(b=>b.onclick=()=>{const c=cs()[+b.dataset.ced];editing=+b.dataset.ced;f.name.value=c.name;f.type.value=c.type;f.unit.value=c.unit||'';f.desc.value=c.desc||'';f.querySelector('.pri').textContent='Save chart';$('#cacancel').hidden=false;f.name.focus()});
  $('#cacancel').onclick=()=>{editing=-1;f.reset();f.querySelector('.pri').textContent='Add chart';$('#cacancel').hidden=true}}
 
+
+/* ---------- requests (notes and feature requests) ---------- */
+const RQ_STATUS=['New','Planned','Complete','Need More Info','Defer','Archive'],RQ_PRI=['','High','Med','Low'];
+const rqCls=st=>'rq-'+String(st||'New').replace(/\s+/g,'');
+async function myName(){if(S.myName)return S.myName;try{const pr=user&&S.me?await user.profiles([S.me]):{};S.myName=(pr[S.me]&&pr[S.me].name)||'Me'}catch(e){S.myName='Me'}return S.myName}
+function watchRequests(){if(S.reqSub||!db)return;const c=db.collection('requests');const on=sn=>{S.requests=sn.docs.map(d=>({id:d.id,...d.data()}));S.reqLoaded=true;if(S.view==='requests'&&!S.pid)render()};const err=e=>{S.reqLoaded=true;S.reqErr=e.code||e.message;if(S.view==='requests')render()};S.reqSub=typeof c.onSnapshot==='function'?c.onSnapshot(on,err):(c.get().then(on,err),true)}
+function renderRequests(app){watchRequests();myName();
+ const TR='<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 2h4l.5 1H13v1.5H3V3h2.5zM4 5.5h8l-.6 8.2a1 1 0 0 1-1 .8H5.6a1 1 0 0 1-1-.8z" fill="currentColor"/></svg>';
+ const rows=S.requests.slice().sort((a,b)=>(b.dateAdded||'').localeCompare(a.dateAdded||'')||(b.createdAt||'').localeCompare(a.createdAt||''));
+ const canDel=r=>S.admin||r.createdById===S.me;
+ app.innerHTML=`<div class="row" style="justify-content:space-between"><h1>Notes and feature requests</h1><button class="pri" id="rq-add">Add request</button></div>
+ <p class="muted">${rows.length} request${rows.length===1?'':'s'}. Click a request to edit it.</p>
+ ${S.reqErr?`<p class="err">Could not load requests (${esc(S.reqErr)}).</p>`:''}
+ ${rows.length?`<div class="scroll"><table class="stack rqtbl"><colgroup><col style="width:9%"><col style="width:10%"><col style="width:10%"><col style="width:8%"><col style="width:22%"><col style="width:27%"><col style="width:11%"><col style="width:3%"></colgroup><thead><tr><th>Date added</th><th>Created by</th><th>Requested by</th><th>Priority</th><th>Feature request</th><th>More details</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr data-rq="${esc(r.id)}"><td>${r.dateAdded?fmtDate(r.dateAdded):''}</td><td>${esc(r.createdBy||'')}</td><td>${esc(r.requestedBy||r.createdBy||'')}</td><td><select class="rq-pr" data-free="1" data-k="priority" aria-label="Priority">${RQ_PRI.map(x=>`<option value="${x}" ${(r.priority||'')===x?'selected':''}>${x||'—'}</option>`).join('')}</select></td><td><button class="rq-f" data-edit>${esc(r.feature||'(untitled)')}</button></td><td><small style="white-space:pre-wrap">${esc(r.details||'')}</small></td><td><select class="rq-st ${rqCls(r.status)}" data-free="1" data-k="status" aria-label="Status">${RQ_STATUS.map(x=>`<option ${(r.status||'New')===x?'selected':''}>${x}</option>`).join('')}</select></td><td>${canDel(r)?`<button class="trash" data-del-rq title="Delete request" aria-label="Delete request">${TR}</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:`<div class="panel empty">${S.reqLoaded?'No requests yet. Click Add request to add the first one.':'Loading…'}</div>`}`;
+ $('#rq-add').onclick=()=>requestDialog(null);
+ app.querySelectorAll('tr[data-rq]').forEach(tr=>{const id=tr.dataset.rq;const r=()=>S.requests.find(x=>x.id===id);
+  tr.querySelectorAll('select[data-k]').forEach(el=>el.onchange=async()=>{if(el.dataset.k==='status')el.className='rq-st '+rqCls(el.value);try{await patch('requests/'+id,{[el.dataset.k]:el.value,updatedAt:new Date().toISOString()})}catch(err){toast('Could not save: '+(err.code||err.message))}});
+  tr.querySelector('[data-edit]').onclick=()=>requestDialog(r());
+  const d=tr.querySelector('[data-del-rq]');if(d)d.onclick=()=>confirmDlg('Delete this request?',r().feature||'',async()=>{try{await db.doc('requests/'+id).delete()}catch(err){toast('Could not delete: '+(err.code||err.message))}})})}
+async function requestDialog(r){const me=await myName();const d=$('#dlg');d.classList.add('wide');const v=r||{dateAdded:today(),createdBy:me,requestedBy:me,priority:'',status:'New'};
+ d.innerHTML=`<form id="rqf" style="display:grid;gap:10px"><h2>${r?'Edit request':'Add request'}</h2>
+ <div class="row" style="gap:10px;align-items:end;flex-wrap:wrap"><label>Date added<input type="date" id="rq-date" data-free="1" value="${esc(v.dateAdded||today())}" required></label><label>Created by<input value="${esc(v.createdBy||me)}" disabled></label><label>Requested by<input id="rq-by" data-free="1" value="${esc(v.requestedBy||v.createdBy||me)}"></label>
+ <label>Priority<select id="rq-pri" data-free="1">${RQ_PRI.map(x=>`<option value="${x}" ${(v.priority||'')===x?'selected':''}>${x||'(blank)'}</option>`).join('')}</select></label>
+ <label>Status<select id="rq-st" data-free="1">${RQ_STATUS.map(x=>`<option ${(v.status||'New')===x?'selected':''}>${x}</option>`).join('')}</select></label></div>
+ <label>Feature request<input id="rq-feat" data-free="1" value="${esc(v.feature||'')}" required></label>
+ <label>More details<textarea id="rq-det" data-free="1" rows="5">${esc(v.details||'')}</textarea></label>
+ <div class="row"><button class="pri">${r?'Save':'Add request'}</button><button type="button" class="ghost" id="rq-x">Cancel</button></div></form>`;
+ d.showModal();$('#rq-x').onclick=()=>d.close();$('#rq-feat').focus();
+ $('#rqf').onsubmit=async e=>{e.preventDefault();const data={dateAdded:$('#rq-date').value||today(),requestedBy:$('#rq-by').value.trim()||v.createdBy||me,priority:$('#rq-pri').value,status:$('#rq-st').value,feature:$('#rq-feat').value.trim(),details:$('#rq-det').value.trim(),updatedAt:new Date().toISOString()};
+  try{if(r)await patch('requests/'+r.id,data);else await put('requests/'+uid(),{...data,createdBy:me,createdById:S.me,createdAt:new Date().toISOString()});d.close()}catch(err){toast('Could not save: '+(err.code||err.message))}}}
 /* ---------- meetings view ---------- */
 function renderMeetings(app,p){
  const ms=sortedMeetings();const m=ms.find(x=>x.id===S.mid)||ms[0];if(m)S.mid=m.id;
@@ -852,7 +883,7 @@ function renderFiles(app,p){
 
 /* ---------- users & access ---------- */
 function applyAccess(){S.projects=S.admin?S.allProjects:S.allProjects.filter(p=>S.allowed[p.id]);if(S.pid&&!S.projects.some(p=>p.id===S.pid)&&S.projLoaded&&(S.admin||S.accLoaded)){location.hash=''}}
-const permsOf=uid=>{const p=S.access[uid]?.perms||{};return{actions:p.actions!==false,notes:p.notes!==false}};
+const permsOf=uid=>{const p=S.access[uid]?.perms||{};return{actions:p.actions!==false,notes:p.notes!==false,requests:p.requests===true}};
 async function setPerm(uid,k,on){const pm=permsOf(uid);pm[k]=on;try{await db.doc('access/'+uid).set({projects:{...(S.access[uid]?.projects||{})},perms:pm,role:'member',updatedAt:new Date().toISOString()})}catch(err){toast('Could not save: '+(err.code||err.message))}}
 async function setAccess(uid,pid,on){const cur={...(S.access[uid]?.projects||{})};if(on)cur[pid]='view';else delete cur[pid];
  try{await db.doc('access/'+uid).set({projects:cur,perms:permsOf(uid),role:'member',updatedAt:new Date().toISOString()})}catch(err){toast('Could not save: '+(err.code||err.message))}}
@@ -862,12 +893,12 @@ async function renderUsers(app){
  if(user&&ids.length){const pr=await user.profiles(ids);let ch=false;for(const id of ids){if(S.prof[id]?.name!==pr[id]?.name)ch=true;S.prof[id]=pr[id]}if(ch&&S.view==='users'&&!S.pid){}}
  const nm=id=>S.prof[id]?.name||'Unnamed person';
  const rows=ids.sort((a,b)=>nm(a).localeCompare(nm(b))).map(id=>{const a=S.access[id]?.projects||{};const v=S.visitors[id];
-  return`<tr data-uid="${esc(id)}"><td><b class="uname"></b>${S.prof[id]?.email?`<br><small class="muted uemail"></small>`:''}</td><td>${v?.lastSeen?(String(v.lastSeen).length>10?esc(new Date(v.lastSeen).toLocaleString([],{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})):fmtDate(v.lastSeen)):'<span class="muted">Not yet</span>'}</td><td><input type="checkbox" data-perm="actions" ${permsOf(id).actions?'checked':''} aria-label="Edit action items"></td><td><input type="checkbox" data-perm="notes" ${permsOf(id).notes?'checked':''} aria-label="Add notes"></td>${ps.map(p=>`<td><input type="checkbox" data-acc="${esc(p.id)}" ${a[p.id]?'checked':''} aria-label="${esc(p.name)}"></td>`).join('')}<td>${HOSTED?'<button class="sm ghost" data-en>Edit name</button><button class="sm ghost" data-rp>Reset password</button>':''}<button class="sm ghost" data-rm>Remove</button></td></tr>`}).join('');
+  return`<tr data-uid="${esc(id)}"><td><b class="uname"></b>${S.prof[id]?.email?`<br><small class="muted uemail"></small>`:''}</td><td>${v?.lastSeen?(String(v.lastSeen).length>10?esc(new Date(v.lastSeen).toLocaleString([],{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})):fmtDate(v.lastSeen)):'<span class="muted">Not yet</span>'}</td><td><input type="checkbox" data-perm="actions" ${permsOf(id).actions?'checked':''} aria-label="Edit action items"></td><td><input type="checkbox" data-perm="notes" ${permsOf(id).notes?'checked':''} aria-label="Add notes"></td><td><input type="checkbox" data-perm="requests" ${permsOf(id).requests?'checked':''} aria-label="Requests page"></td>${ps.map(p=>`<td><input type="checkbox" data-acc="${esc(p.id)}" ${a[p.id]?'checked':''} aria-label="${esc(p.name)}"></td>`).join('')}<td>${HOSTED?'<button class="sm ghost" data-en>Edit name</button><button class="sm ghost" data-rp>Reset password</button>':''}<button class="sm ghost" data-rm>Remove</button></td></tr>`}).join('');
  app.innerHTML=`<div class="mp"><h1>Users</h1><p class="lede">You’re the admin and can see and change everything. Everyone else sees only the projects you tick here. By default they can also edit action items (owner, status, adding and saving) and add notes; untick either to make someone view-only. New people start with no projects.</p>
  ${HOSTED?`<div class="panel" style="max-width:900px;margin-top:12px"><h3>Add someone</h3><p class="muted" style="margin:0 0 8px">They sign in at this site with their email and the temporary password you set, then choose their own password.</p><form id="nu" class="row" style="flex-wrap:wrap;gap:8px;align-items:flex-end"><label>Name<input id="nu-n" data-free="1" required></label><label>Email<input id="nu-e" data-free="1" type="email" required></label><label>Temporary password<input id="nu-p" data-free="1" minlength="8" required autocomplete="off"></label><button type="submit">Add person</button></form></div>`:`<div class="panel" style="max-width:900px;margin-top:12px"><h3>How to add someone</h3><ol style="margin:6px 0 0;padding-left:20px"><li>On OperatorIQ’s claude.ai page, click <b>Share</b>, add their email and set them to <b>Editor</b>. That lets the app list them and save their action item edits and notes. Inside OperatorIQ only you are the admin, so everything else stays locked for them.</li><li>They open OperatorIQ once, signed in to their own Claude account. There’s no separate password.</li><li>They then appear below. Tick the projects they may view.</li></ol>
  <label style="margin-top:12px">Or find someone in your organization<input id="usr-q" data-free="1" placeholder="Name or email" autocomplete="off"></label><div class="uhits" id="usr-hits"></div></div>`}
  <h3 style="margin-top:18px">People</h3>
- ${ids.length?`<div class="scroll"><table class="utbl" style="margin-top:6px"><thead><tr><th>Person</th><th>Last opened</th><th>Edit action items</th><th>Add notes</th>${ps.map(p=>`<th>View: ${esc(p.name)}</th>`).join('')}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`:(HOSTED?'<p class="muted">No one yet. Add someone above.</p>':'<p class="muted">No one yet. Share OperatorIQ with someone, and they’ll appear here after they open it.</p>')}${HOSTED?`<div class="panel" style="max-width:900px;margin-top:24px"><h3>Copy data from the Claude version</h3><p class="muted" style="margin:0 0 8px">Choose the export file Claude made for you (a .zip). Projects, meetings, files, tables and action items are copied in. Anything already here with the same name is replaced.</p><input type="file" id="imp" accept=".zip" data-free="1"><div id="imp-st" class="muted" style="margin-top:6px">${esc(S.impMsg||'')}</div></div>`:`<div class="panel" style="max-width:900px;margin-top:24px"><h3>Export all data</h3><p class="muted" style="margin:0 0 8px">Saves every project, meeting, file, table and action item into one .zip, for moving to the hosted version at dashboard.oiqlabs.com.</p><button id="exp">Export data</button><div id="exp-st" class="muted" style="margin-top:6px"></div></div>`}</div>`;
+ ${ids.length?`<div class="scroll"><table class="utbl" style="margin-top:6px"><thead><tr><th>Person</th><th>Last opened</th><th>Edit action items</th><th>Add notes</th><th>Requests page</th>${ps.map(p=>`<th>View: ${esc(p.name)}</th>`).join('')}<th></th></tr></thead><tbody>${rows}</tbody></table></div>`:(HOSTED?'<p class="muted">No one yet. Add someone above.</p>':'<p class="muted">No one yet. Share OperatorIQ with someone, and they’ll appear here after they open it.</p>')}${HOSTED?`<div class="panel" style="max-width:900px;margin-top:24px"><h3>Copy data from the Claude version</h3><p class="muted" style="margin:0 0 8px">Choose the export file Claude made for you (a .zip). Projects, meetings, files, tables and action items are copied in. Anything already here with the same name is replaced.</p><input type="file" id="imp" accept=".zip" data-free="1"><div id="imp-st" class="muted" style="margin-top:6px">${esc(S.impMsg||'')}</div></div>`:`<div class="panel" style="max-width:900px;margin-top:24px"><h3>Export all data</h3><p class="muted" style="margin:0 0 8px">Saves every project, meeting, file, table and action item into one .zip, for moving to the hosted version at dashboard.oiqlabs.com.</p><button id="exp">Export data</button><div id="exp-st" class="muted" style="margin-top:6px"></div></div>`}</div>`;
  if(!HOSTED){const eb=$('#exp');if(eb)eb.onclick=()=>exportBundle($('#exp-st'),eb)}
  if(HOSTED){const ii=$('#imp');if(ii)ii.onchange=()=>ii.files[0]&&importBundle(ii.files[0],$('#imp-st'))}
  app.querySelectorAll('tr[data-uid]').forEach(tr=>{const id=tr.dataset.uid;tr.querySelector('.uname').textContent=nm(id);const em=tr.querySelector('.uemail');if(em)em.textContent=S.prof[id].email;
@@ -942,7 +973,7 @@ $('#dlg').addEventListener('close',()=>{S.filesDlg=null;$('#dlg').classList.remo
  S.admin=!!(user&&(await user.isOwner()));S.ro=!S.admin;document.body.classList.toggle('ro',S.ro);S.me=user?await user.id():null;
  if(S.admin){db.collection('access').onSnapshot(sn=>{S.access={};sn.docs.forEach(d=>S.access[d.id]=d.data());if(S.view==='users')render()},()=>{});
   db.collection('visitors').onSnapshot(sn=>{S.visitors={};sn.docs.forEach(d=>S.visitors[d.id]=d.data());if(S.view==='users')render()},()=>{})}
- else if(S.me){const ar=db.doc('access/'+S.me),onAcc=sn=>{S.allowed=(sn.exists&&sn.data().projects)||{};const pm=(sn.exists&&sn.data().perms)||{};S.perms={actions:pm.actions!==false,notes:pm.notes!==false};document.body.classList.toggle('pa',S.perms.actions);document.body.classList.toggle('pn',S.perms.notes);S.accLoaded=true;applyAccess();if(!S.pid)loadStats(true);render()},accErr=()=>{S.accLoaded=true;render()};
+ else if(S.me){const ar=db.doc('access/'+S.me),onAcc=sn=>{S.allowed=(sn.exists&&sn.data().projects)||{};const pm=(sn.exists&&sn.data().perms)||{};S.perms={actions:pm.actions!==false,notes:pm.notes!==false,requests:pm.requests===true};document.body.classList.toggle('pa',S.perms.actions);document.body.classList.toggle('pn',S.perms.notes);S.accLoaded=true;applyAccess();if(!S.pid)loadStats(true);render()},accErr=()=>{S.accLoaded=true;render()};
   if(typeof ar.onSnapshot==='function')ar.onSnapshot(onAcc,accErr);else ar.get().then(onAcc,accErr);
   db.doc('visitors/'+S.me).set({lastSeen:today()}).catch(()=>{})}
  db.collection('projects').onSnapshot(snap=>{S.allProjects=snap.docs.map(d=>({id:d.id,...d.data()}));applyAccess();if(!snap.metadata.fromCache){S.projLoaded=true;clearTimeout(t);S.loadNote='';if(!S.pid)loadStats()}applyAccess();render()},e=>{clearTimeout(t);S.projLoaded=true;S.loadNote='Could not load projects ('+e.code+').';render()});
