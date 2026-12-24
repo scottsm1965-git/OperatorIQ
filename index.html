@@ -93,6 +93,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 .mv .ml{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mv .mb{position:relative;height:10px;background:var(--soft);border-radius:2px}
 .mv .mb i{position:absolute;top:0;bottom:0;left:50%;border-radius:2px}.mv .mb i.pos{background:#1f7a3a}.mv .mb i.neg{background:var(--brick);transform:translateX(-100%)}
 .mv .mb:after{content:'';position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px solid var(--ink)}.mv .mp{text-align:right;font-weight:600}
+.ovbox{margin-top:12px;border:1px solid var(--rule);border-left:3px solid var(--ink);border-radius:6px;background:var(--panel);padding:10px 12px}.ovbox p{margin:4px 0 0;font-size:13px;line-height:1.45}.ovbox small{font-size:11px}
 .plist{border-top:2px solid var(--ink);margin-top:8px}
 .plist .pi{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--rule)}
 .plist .pi>button[data-dash]{all:unset;cursor:pointer;flex:1;padding:7px 8px;display:block}
@@ -379,12 +380,13 @@ function svgMovers(c,rows){if(!rows?.length)return'';
  return`<div class="movers">${r.map(x=>`<div class="mv" title="${esc(x.label)}: ${fmtNum(x.prior,c.unit)} → ${fmtNum(x.current,c.unit)}"><span class="ml">${esc(x.label)}</span><span class="mb"><i class="${x.p<0?'neg':'pos'}" style="width:${(Math.abs(x.p)/mx*50).toFixed(1)}%"></i></span><span class="mp ${x.p<0?'dn':'up'}">${x.p>0?'+':''}${x.p.toFixed(1)}%</span></div>`).join('')}</div>`}
 function chartsArea(p,m){const cs=Array.isArray(p.charts)?p.charts:[];
  if(!m)return'';
- if(!cs.length)return S.admin?`<p class="muted" style="margin:14px 0 0;font-size:12px">Add charts for this project in <a href="#p-${esc(p.id)}-settings">Settings</a>.</p>`:'';
+ const ov=m.overview?.text?`<div class="ovbox"><div class="row" style="justify-content:space-between"><b>Summary</b><small class="muted">AI summary · ${esc(fmtDate(m.overview.updatedAt||m.date))}</small></div><p>${esc(m.overview.text)}</p></div>`:'';
+ if(!cs.length&&!ov)return S.admin?`<div class="row" style="justify-content:space-between;margin-top:14px"><p class="muted" style="margin:0;font-size:12px">Add charts for this project in <a href="#p-${esc(p.id)}-settings">Settings</a>, or get a short AI summary of how things are going.</p><div class="row"><span class="muted" id="cstat" style="font-size:12px">${esc(S.chartMsg||'')}</span><button class="sm" id="cupd">Update summary</button></div></div>`:'';
  const cards=cs.map(c0=>{const d=m.charts?.[c0.id];const c={...c0,unit:c0.unit||d?.unit||''};let body='';
   if(c.type==='trend')body=svgTrend(c,m);else if(c.type==='quarters')body=svgQuarters(c,m);else{const rows=chartRows(c,m);body=c.type==='movers'?svgMovers(c,rows):tblCompare(c,rows)}
   return`<div class="ccard"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:6px"><div><b>${esc(c.name)}</b>${d?.period||c.unit?`<small class="muted"> ${esc([c.type==='compare'||c.type==='movers'?d?.period:'',c.unit].filter(Boolean).join(' · '))}</small>`:''}</div>${S.admin&&d?`<button class="sm ghost" data-cedit="${esc(c.id)}">Edit</button>`:''}</div>
    <div class="cbody">${body||`<p class="muted">${d?'No numbers found for this chart in this meeting’s files.':'No numbers yet. Click Update charts.'}</p>`}</div>${d?.source?`<p class="csrc">Source: ${esc(d.source)}</p>`:''}</div>`}).join('');
- return`<section class="charts" aria-label="Charts"><div class="row" style="justify-content:space-between;height:28px;margin-top:14px"><h3 style="margin:0">Charts · ${fmtDate(m.date)}</h3>${S.admin?`<div class="row"><span class="muted" id="cstat" style="font-size:12px">${esc(S.chartMsg||'')}</span><button class="sm" id="cupd">Update charts</button></div>`:''}</div><div class="cgrid">${cards}</div></section>`}
+ return`<section class="charts" aria-label="Charts"><div class="row" style="justify-content:space-between;height:28px;margin-top:14px"><h3 style="margin:0">${cs.length?'Charts':'Summary'} · ${fmtDate(m.date)}</h3>${S.admin?`<div class="row"><span class="muted" id="cstat" style="font-size:12px">${esc(S.chartMsg||'')}</span><button class="sm" id="cupd">${cs.length?'Update charts':'Update summary'}</button></div>`:''}</div>${cs.length?`<div class="cgrid">${cards}</div>`:''}${ov}</section>`}
 function bindCharts(app,p,m){
  if($('#cupd'))$('#cupd').onclick=()=>updateCharts(m);
  app.querySelectorAll('[data-cedit]').forEach(b=>b.onclick=()=>editChartData(p,m,(p.charts||[]).find(c=>c.id===b.dataset.cedit)))}
@@ -392,7 +394,7 @@ async function chartText(m){const docs=S.docs.filter(d=>d.meetingId===m.id&&d.st
  for(const d of docs){let t='';try{const snap=await db.collection(P.pages(S.pid,d.id)).get();t=snap.docs.map(x=>x.data()).sort((a,b)=>a.n-b.n).map(pg=>`--- ${d.name} page ${pg.n} ---\n${pg.text}`).join('\n')}catch(e){}
   if(!t)t=`--- ${d.name} (key figures) ---\n`+JSON.stringify(d.digest?.keyFigures||[]);out+=t+'\n'}
  return out}
-async function updateCharts(m){const p=proj();const cs=Array.isArray(p.charts)?p.charts:[];if(!cs.length||!m)return;
+async function updateCharts(m){const p=proj();const cs=Array.isArray(p.charts)?p.charts:[];if(!m)return;
  if(!sample){toast('Claude is not available here.');return}
  const say=t=>{S.chartMsg=t;const el=$('#cstat');if(el)el.textContent=t};const btn=$('#cupd');if(btn)btn.disabled=true;
  say('Reading this meeting’s files…');
@@ -406,14 +408,15 @@ Chart types:
 - "quarters": return {"unit":"","series":[{"name":"the quarter two before the current one, e.g. Q1 2012","value":0},{"name":"the previous quarter, e.g. Q2 2012","value":0},{"name":"the current quarter, e.g. Q3 2012","value":0},{"name":"current quarter budget, e.g. Q3 2012 Budget","value":0}],"source":""}. Always return exactly these 4 entries in this order; use actuals for the first three and the budget (or plan) for the fourth; null where the files don't show it.
 - "compare": return {"period":"","unit":"","rows":[{"label":"line name","prior":null,"current":0}],"source":""}. Put the current value in "current"; fill "prior" only when the files show the earlier value side by side. Up to 12 rows, in the order the files list them.
 - "movers": return {"period":"","unit":"","rows":[{"label":"line name","prior":0,"current":0}],"source":""} with every line item you can find (up to 60) that has both a prior/comparison value and a current value, as the description defines them.
-Reply with only JSON: {"charts":{"<chart id>":{...}}}
+Also write "overview": a very short, high-level read on how the ${p.kind==='Board'||p.kind==='Committee'?'organization':'business'} is performing on its financials and key metrics this period, versus budget and the prior period where the files say. At most 3 short sentences and under 60 words, plain language, with the 2 or 3 most important numbers. No advice, no filler, nothing not supported by the files.
+Reply with only JSON: {"charts":{"<chart id>":{...}},"overview":"..."}
 
 CHARTS:
 ${JSON.stringify(defs)}
 
 FILES:
 ${text}`;
-  say('Claude is pulling the numbers…');
+  say(cs.length?'Claude is pulling the numbers…':'Claude is writing the summary…');
   const r=await sample.json(prompt,{modelTier:'default'});const got=r&&r.charts&&typeof r.charts==='object'?r.charts:{};
   const out={};for(const c of cs){const d=got[c.id];if(!d||typeof d!=='object')continue;
    const o={period:String(d.period||''),unit:String(d.unit||c.unit||''),source:String(d.source||'').slice(0,300),updatedAt:today()};
@@ -421,7 +424,8 @@ ${text}`;
    else o.rows=(Array.isArray(d.rows)?d.rows:[]).slice(0,c.type==='movers'?60:12).map(x=>({label:String(x.label||'').slice(0,80),prior:num(x.prior),current:num(x.current)})).filter(x=>x.label);
    if(c.type==='quarters'&&o.series)for(const s of o.series)if(s.value===null&&!/budget|plan/i.test(s.name)){for(const pm of sortedMeetings().filter(x=>(x.date||'')<(m.date||''))){const q=pm.charts?.[c.id]?.series;const hit=q&&q.find(x=>String(x.name).toLowerCase()===s.name.toLowerCase()&&num(x.value)!==null);if(hit){s.value=num(hit.value);break}}}
    out[c.id]=o}
-  await patch(P.meetings(S.pid)+'/'+m.id,{charts:out});say(`Updated ${Object.keys(out).length} of ${cs.length} charts.`)}
+  const ovt=String(r?.overview||'').trim().slice(0,600);
+  await patch(P.meetings(S.pid)+'/'+m.id,{charts:out,...(ovt?{overview:{text:ovt,updatedAt:today()}}:{})});say(cs.length?`Updated ${Object.keys(out).length} of ${cs.length} charts${ovt?' and the summary':''}.`:(ovt?'Summary updated.':'No summary returned.'))}
  catch(e){say('Could not update charts ('+(e.code||e.message)+').')}
  if(btn)btn.disabled=false}
 function editChartData(p,m,c){if(!c)return;const d=JSON.parse(JSON.stringify(m.charts?.[c.id]||{}));const dl=$('#dlg');dl.classList.remove('wide');
@@ -786,7 +790,7 @@ ${prev?`\nPREVIOUS MEETING'S FILES:\n${JSON.stringify(before)}\n\nPREVIOUS MEETI
   const actionUpdates=(Array.isArray(r.actionUpdates)?r.actionUpdates:[]).filter(u=>acts0.some(a=>a.id===u.id)&&STATUSES.includes(u.status));
   const newActions=(Array.isArray(r.newActions)?r.newActions:[]).filter(n=>n&&n.text).map(n=>({text:String(n.text),owner:String(n.owner||''),note:String(n.note||'')}));
   await patch(P.meetings(pid)+'/'+m.id,{summary:{entries,generatedAt:today(),basis:`${cur.length} file${cur.length===1?'':'s'}${prev?' compared with '+before.length+' from '+fmtDate(prev.date):''}`,proposals:{actionUpdates,newActions,applied:false}}});
-  if(Array.isArray(p.charts)&&p.charts.length)updateCharts(m);
+  updateCharts(m);
  }catch(e){out.innerHTML=`<p class="err">Could not build the table (${esc(e.code||e.message)}). ${e.code==='rate_limited'?'Your Claude usage limit was reached; try again later.':'Try again.'}</p>`;btn.disabled=false;btn.textContent='Build table'}}
 
 async function applyProposals(m){const pr=m.summary.proposals;const pid=S.pid;const d=today();
