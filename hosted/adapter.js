@@ -257,7 +257,17 @@
       const { data } = await sb.from('profiles').select('id,name,email').in('id', ids);
       return Object.fromEntries((data || []).map(p => [p.id, { name: p.name || p.email, email: p.email }]));
     },
-    async search() { return []; }
+    async search() { return []; },
+    // everyone this person may see (admins see all, others only themselves)
+    async people() {
+      const { data } = await sb.from('profiles').select('id,name,email');
+      return (data || []).map(p => ({ id: p.id, name: p.name || '', email: p.email }));
+    },
+    async setMyName(name) {
+      const { error } = await sb.from('profiles').update({ name }).eq('id', me.id);
+      if (error) throw fail(error);
+      me.name = name;
+    }
   };
 
   /* ---------------- files ---------------- */
